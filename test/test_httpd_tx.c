@@ -863,6 +863,9 @@ static void scenario_upload_reset_owner(void)
 
 	crc_final = 0;
 	bindex = 0;
+	/* This is a new synthetic upload. A two-slot HTTP owner initializes
+	 * upload state on CONNECT, so supply this upload's CRC mode explicitly. */
+	verify_crc = 1;
 	stream_upload();
 	CHECK(uip_conn->appstate.fw_reset_pending == 0,
 	      "failed CRC does not request reset");

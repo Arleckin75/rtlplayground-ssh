@@ -1,4 +1,8 @@
 # RTLPlayground
+
+This branch contains an [experimental GoodTop SSH integration](GOODTOP-SSH.md).
+SSH is excluded by default; the prototype is for offline/lab work.
+
 A Playground for Firmware development for advanced user of RTL8372/RTL8373 based 2.5GBit Switches.
 
 For each hardware configuration of these devices, there is usually a managed and an

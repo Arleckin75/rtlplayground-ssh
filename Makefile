@@ -175,6 +175,7 @@ create_build_dir: $(SDCC)
 	mkdir -p "$(BUILDDIR)/machine"
 	mkdir -p "$(BUILDDIR)/machine/pcb"
 	mkdir -p "$(BUILDDIR)/crypto"
+	mkdir -p "$(BUILDDIR)/ssh"
 
 $(MACHINE_REGISTRY):
 	@echo "ERROR: machine registry is missing (expected $(MACHINE_REGISTRY))." >&2
@@ -258,6 +259,16 @@ SRCS += \
 	uip/uip-fw.c \
 	uip/uip-neighbor.c \
 	uip/uip-split.c
+
+# Experimental offline/lab SSH. The default firmware has no SSH listener.
+# Key provisioning, RNG and the interrupt-inclusive stack bound remain open.
+ifeq ($(SSH),1)
+CC_FLAGS += -DSSH
+SRCS += crypto/sha256.c crypto/sha512.c crypto/poly1305.c \
+	crypto/x25519.c crypto/ed25519.c \
+	ssh/ssh.c ssh/ssh_chacha.c ssh/ssh_port.c
+SSH_ASM = $(BUILDDIR)/crypto/fe_mul_8051.rel $(BUILDDIR)/crypto/poly1305_8051.rel
+endif
 
 OBJS = ${SRCS:%.c=$(BUILDDIR)/%.rel}
 MACHINE_OBJ = $(BUILDDIR)/$(MACHINE_SRC:.c=.rel)
@@ -350,10 +361,11 @@ $(BUILDDIR)/%.rel: %.asm $(CCFLAGS_STAMP) | create_build_dir
 #	mv -f $(addprefix $(basename $^), .lst .rel .sym) .
 
 # Keep the reset vector first in HOME and append the machine descriptor last.
-$(BUILDDIR)/rtlplayground.ihx: $(STARTUP_OBJ) $(filter-out $(STARTUP_OBJ) $(MACHINE_OBJ),$(OBJS)) $(BUILDDIR)/crtbank.rel $(BUILDDIR)/crc16.rel $(BUILDDIR)/crypto/chacha_8051.rel $(MACHINE_OBJ)
+$(BUILDDIR)/rtlplayground.ihx: $(STARTUP_OBJ) $(filter-out $(STARTUP_OBJ) $(MACHINE_OBJ),$(OBJS)) $(BUILDDIR)/crtbank.rel $(BUILDDIR)/crc16.rel $(BUILDDIR)/crypto/chacha_8051.rel $(SSH_ASM) $(MACHINE_OBJ)
 	$(CC) $(CC_FLAGS) $(MACHINE_CC_FLAGS) --xram-size 49151 -Wl-bHOME=0x00000 -Wl-bBANK1=0x14000 -Wl-bBANK2=0x24000 -Wl-bBANK3=0x34000 -Wl-bBANK4=0x44000 -Wl-r -o $@ $^
 
-$(BUILDDIR)/rtlplayground.img: $(BUILDDIR)/rtlplayground.ihx
+$(BUILDDIR)/rtlplayground.img: $(BUILDDIR)/rtlplayground.ihx tools/check_bank_layout.py
+	python3 tools/check_bank_layout.py $(BUILDDIR)/rtlplayground.map
 	objcopy --input-target=ihex -O binary $< $@
 
 $(OUTPUT): $(BUILDDIR)/rtlplayground.img $(CONFIG) $(CONFIG_STAMP) | tools

@@ -235,6 +235,11 @@ void isr_serial(void) __interrupt(4)
 /* Set by the httpd while it runs a command that arrived over the network, so
  * that everything the command prints lands in the response as well. */
 __xdata uint8_t cmd_capture;
+#ifdef SSH
+extern __xdata uint8_t ssh_command_buf[TCP_OUTBUF_SIZE];
+extern __xdata uint16_t ssh_command_len;
+#include "ssh/ssh_fw.h"
+#endif
 extern __xdata uint8_t outbuf[TCP_OUTBUF_SIZE];
 extern __xdata uint16_t slen;
 
@@ -244,6 +249,14 @@ void write_char_no_syslog(char c)
 	 * printed through print_string_no_syslog() are captured too: those are
 	 * the replies of the syslog commands, which must not generate a syslog
 	 * packet but do belong in the answer to a command sent over HTTP. */
+	#ifdef SSH
+	if (cmd_capture == 3 || cmd_capture == 4) {
+		if (ssh_command_len < TCP_OUTBUF_SIZE)
+			ssh_command_buf[ssh_command_len++] = c;
+		else
+			cmd_capture = 4;
+	} else
+	#endif
 	if (cmd_capture) {
 		if (slen < TCP_OUTBUF_SIZE - sizeof(CMD_TRUNCATED))
 			outbuf[slen++] = c;
@@ -1284,7 +1297,11 @@ static void handle_tick(void)
 
 void idle(void)
 {
-	if (!(tick_pending || rx_irq || link_irq || cmd_available)) {
+	if (!(tick_pending || rx_irq || link_irq || cmd_available)
+#ifdef SSH
+	    && !ssh_active
+#endif
+	) {
 		health_sleep_start();
 		PCON |= 1;
 		health_sleep_end();
@@ -1324,6 +1341,9 @@ void idle(void)
 		print_cmd_prompt();
 	}
 	health_phase(HEALTH_PH_CMD);
+#ifdef SSH
+	ssh_idle();
+#endif
 }
 
 
@@ -1783,6 +1803,9 @@ void main(void)
 	uip_init();
 	uip_arp_init();
 	httpd_init();
+#ifdef SSH
+	ssh_start();
+#endif
 	lldp_init();
 
 	management_vlan = 1; // Default management VLAN is 1

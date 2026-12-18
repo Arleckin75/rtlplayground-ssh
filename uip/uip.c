@@ -895,6 +895,8 @@ uip_process(u8_t flag) __banked
 	    uip_flags = UIP_REXMIT;
             dbg_char('R');
 	    UIP_APPCALL();
+	    /* An application's absolute deadline may expire during backoff. */
+	    if(uip_flags & (UIP_ABORT | UIP_CLOSE)) goto appsend;
 	    goto apprexmit;
 	    
 	  case UIP_FIN_WAIT_1:
@@ -1463,6 +1465,13 @@ uip_process(u8_t flag) __banked
   BUF->optdata[1] = TCP_OPT_MSS_LEN;
   BUF->optdata[2] = (UIP_TCP_MSS) / 256;
   BUF->optdata[3] = (UIP_TCP_MSS) & 255;
+#ifdef SSH
+  /* Bound the receive work for the cooperative SSH engine. */
+  if(uip_connr->lport == HTONS(22)) {
+    BUF->optdata[2] = 0;
+    BUF->optdata[3] = 128;
+  }
+#endif
   uip_len = UIP_IPTCPH_LEN + TCP_OPT_MSS_LEN;
   BUF->tcpoffset = ((UIP_TCPH_LEN + TCP_OPT_MSS_LEN) / 4) << 4;
   goto tcp_send;
