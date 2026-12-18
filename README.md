@@ -1,98 +1,102 @@
-# GoodTop GT-ST024M — экспериментальный SSH
+# GoodTop GT-ST024M — experimental SSH
 
-Разработка SSH-доступа к CLI свитча GoodTop GT-ST024M / RTL8372N на базе
-RTLPlayground. Ветка `integration/goodtop-ssh` содержит перенос существующего
-SSH-эксперимента на зафиксированный upstream.
+English | [Русский](README.ru.md)
 
-**Статус на 18.12.2026: этапы A/B завершены, прототип проверен вне устройства.
-К установке на рабочий свитч и доверенному использованию он не готов.**
-SSH исключён из сборки по умолчанию. `SSH=1` включает лабораторный вариант с
-известным общим development host key и ещё не обоснованным источником
-случайности. На реальном GoodTop эта версия не запускалась.
+SSH access to the management CLI of the GoodTop GT-ST024M / RTL8372N switch,
+built on RTLPlayground. `integration/goodtop-ssh` is the active development
+branch and the repository's default branch.
 
-## Что реализовано
+**Status, 18 December 2026: stages A/B are complete; the prototype has passed
+offline checks. It is not ready for deployment or trusted management access.**
+SSH is excluded by default. `SSH=1` enables the laboratory prototype, including
+its public shared development host key and unestablished source of randomness.
+This version has not run on a physical GoodTop switch.
 
-- SSHv2 transport с Curve25519, Ed25519 host signature и ChaCha20-Poly1305;
-  один SSH engine, CLI shell/exec и парольная авторизация в унаследованном
-  экспериментальном коде. Полный успешный вход/exec ещё требует E2E-проверки.
-- Интеграция с текущими uIP, HTTP sessions, CLI и циклом `idle()` upstream.
-  При SSH включены два общих TCP-слота для HTTP и SSH; поддержка второго
-  одновременного SSH-сеанса не добавлялась.
-- Раздельный захват вывода HTTP/SSH и контроль владельца HTTP-ответа.
-  Регрессии проверяют сохранность ciphertext при retransmit и partial ACK.
-- Сохранены текущие board definition GoodTop, startup/IRQ, таймеры/RTO,
-  CLI, flash/updater, обработка management VLAN и исправления границ пакетов
-  и upload. Старое дерево прошивки целиком не переносилось.
-- Повторно используется upstream ChaCha workspace `0xbf00` и его ASM;
-  добавлены проверки layout и тест производственного C-адаптера.
-- SHA256/SHA512 размещены в BANK3 с банковыми вызовами. Проверка `.map`
-  останавливает сборку при переполнении банков или пересечении обычного XDATA
-  с ChaCha workspace; штатная проверка imagebuilder сохранена.
+## Implementation
 
-Это CLI управления свитчем, а не Linux shell. SFTP/SCP, forwarding,
-многопользовательская модель и несколько SSH engines не входят в текущий объём.
+- The inherited experimental SSHv2 engine implements Curve25519, Ed25519 host
+  signatures, ChaCha20-Poly1305, password authentication, and CLI shell/exec.
+  Successful end-to-end login/exec still needs verification.
+- Integration uses current upstream uIP, HTTP sessions, CLI and foreground
+  `idle()` scheduling. SSH builds have two shared TCP slots for HTTP and one
+  SSH engine; a second concurrent SSH session is not supported.
+- Separate HTTP/SSH command capture and HTTP response ownership protect their
+  output buffers. Transport regressions check ciphertext retransmission and
+  partial ACK handling.
+- Current GoodTop board definitions, startup/IRQ, timers/RTO, CLI, flash/updater,
+  management VLAN handling, packet bounds and upload fixes are preserved.
+  The divergent legacy firmware tree was not merged wholesale.
+- The SSH ChaCha adapter reuses upstream's single workspace at `0xbf00` and its
+  assembler. Layout assertions and a production C-adapter test cover the ABI.
+- SHA256/SHA512 use BANK3 with banked calls. A `.map` check rejects overflowing
+  banks and ordinary XDATA overlapping the ChaCha workspace. The original
+  imagebuilder checks remain enabled.
 
-## Исходники и авторство
+This is the switch management CLI. SFTP/SCP, forwarding, multiple users and
+multiple SSH engines are outside the current scope.
 
-| Источник | Зафиксированный коммит | Назначение |
+## Sources and attribution
+
+| Source | Pinned commit | Role |
 | --- | --- | --- |
-| [RTLPlayground/firmware](https://github.com/RTLPlayground/firmware) | `6c88706d8c542c971ee79d51da42520c98b59e3f` | База интеграции |
-| [DrDoof/RTLPlayground](https://github.com/DrDoof/RTLPlayground/tree/test/ssh) | `ab2af23a182789d9b4f0c6e162dc91694b580e58` | Исходный SSH/crypto experiment, d00f/DrDoof |
-| [avicarmeli/RTLPlayground](https://github.com/avicarmeli/RTLPlayground/tree/contrib/ssh-checkpoint5e) | `1c1dcf47903bf8783cf9bcff540bea9276661151` | Checkpoint 5E, hardening и portable tests |
+| [RTLPlayground/firmware](https://github.com/RTLPlayground/firmware) | `6c88706d8c542c971ee79d51da42520c98b59e3f` | Upstream integration base |
+| [DrDoof/RTLPlayground](https://github.com/DrDoof/RTLPlayground/tree/test/ssh) | `ab2af23a182789d9b4f0c6e162dc91694b580e58` | Original SSH/crypto experiment by d00f/DrDoof |
+| [avicarmeli/RTLPlayground](https://github.com/avicarmeli/RTLPlayground/tree/contrib/ssh-checkpoint5e) | `1c1dcf47903bf8783cf9bcff540bea9276661151` | Checkpoint 5E hardening and portable tests |
 
-Перенос сохранён коммитами `b8b7100` и `75751d4` с указанием соавторов.
-Лицензии и исходное авторство сохранены. Ветки `source/drdoof-ssh` и
-`source/ssh-checkpoint5e` содержат исходные истории, `main` — зафиксированный
-upstream. `work/goodtop-ssh` хранит прежнюю рабочую основу и навигацию;
-актуальная интеграция находится здесь, в `integration/goodtop-ssh`.
+The port is recorded in commits `b8b7100` and `75751d4`, with contributor
+attribution and original licenses retained. `source/drdoof-ssh` and
+`source/ssh-checkpoint5e` preserve the source histories; `main` preserves pinned
+upstream. The former working branch is preserved by the tag
+`archive/goodtop-ssh-before-integration`; development continues on
+`integration/goodtop-ssh`.
 
-Подробности: [архитектура и таблица различий](doc/goodtop-ssh-integration.md),
-[исторические заметки Checkpoint 5E](doc/ssh-experimental.md),
-[сводка измеренных результатов](doc/goodtop-ssh-validation.json).
-Исторические испытания другой платы не считаются испытаниями GoodTop.
+Read the [integration design and comparison](doc/goodtop-ssh-integration.md),
+[historical Checkpoint 5E notes](doc/ssh-experimental.md), and
+[measured validation summary](doc/goodtop-ssh-validation.json).
+Historical results on another board are not GoodTop hardware validation.
 
-## Сборка
+## Build
 
-Нужен Linux checkout с настоящими symlink. Windows-копию, где ссылки
-представлены текстовыми файлами, нельзя использовать как исходники сборки.
+Use a Linux checkout with real symlinks. A Windows checkout containing text
+substitutes for symlinks is not a suitable build source tree.
 
 ```sh
 git clone --branch integration/goodtop-ssh --single-branch \
   https://github.com/Arleckin75/rtlplayground-ssh.git
 cd rtlplayground-ssh
 
-# Зависимости и детали SDCC описаны в upstream-разделе ниже.
-# Первый make собирает SDCC 4.6.0 с патчами проекта.
+# Dependencies and SDCC details are in the upstream section below.
+# The first make builds SDCC 4.6.0 with the project's patches.
 make -j2 CI=1 MACHINE=GOODTOP_GT_ST024M SSH=0 BUILDDIR=output/ssh-0
 make -j2 CI=1 MACHINE=GOODTOP_GT_ST024M SSH=1 BUILDDIR=output/ssh-1
 ```
 
-Цель — `GOODTOP_GT_ST024M`, плата `PCB_SWTG024AS_A_V2_0_1_19650`, RTL8372.
-Результаты находятся в отдельных `output/ssh-0/` и `output/ssh-1/`, в том числе
-`.bin`, `.map`, `.mem` и `.asm`. `CI=1` включает warnings-as-errors.
-Используется публичная `config.txt` репозитория; это не конфигурация вашей сети.
-Приведённые команды только собирают образы и не прошивают устройство.
+The target is `GOODTOP_GT_ST024M`, PCB `PCB_SWTG024AS_A_V2_0_1_19650`, RTL8372.
+The separate `output/ssh-0/` and `output/ssh-1/` directories contain `.bin`,
+`.map`, `.mem` and `.asm` files. `CI=1` treats warnings as errors.
+The public repository `config.txt` is a fixture, not your network configuration.
+These commands build images; they do not flash a device.
 
-## Offline-тесты
+## Offline tests
 
-Нужны GCC, Clang с ASan/UBSan, Python 3 с пакетом `cryptography`, OpenSSH client
-и make. Для subsystem suite используется штатный upstream GCC: Clang 14
-отвергает существующий пустой `default:` в `page_impl.c`.
+Requirements: GCC, Clang with ASan/UBSan, Python 3 with `cryptography`, an
+OpenSSH client, and make. The upstream subsystem suite uses its normal GCC
+compiler: Clang 14 rejects an existing empty `default:` label in `page_impl.c`.
 
 ```sh
 python3 test/ssh_host/run_regression.py
 ```
 
-По умолчанию новая длительная fuzz-кампания не запускается. Обычный runner
-содержит штатные детерминированные случаи; отдельная кампания задаётся явно:
+The normal runner includes deterministic cases without starting a new lengthy
+fuzz campaign. Request a separate campaign explicitly:
 
 ```sh
 python3 test/ssh_host/run_regression.py --fuzz-runs 50000
 ```
 
-В среде проверки sanitizer/PIE давал SIGSEGV даже для пустой программы.
-Если это воспроизводится в вашей среде, можно включить non-PIE только для
-host-тестов, сохранив ASan/UBSan и системный ASLR:
+In the validation environment, sanitizer/PIE binaries sometimes crashed even
+with an empty `main()`. If reproduced on your machine, use non-PIE for host
+tests only, retaining ASan/UBSan and system ASLR:
 
 ```sh
 mkdir -p output/host-nopie
@@ -105,87 +109,88 @@ done
 PATH="$PWD/output/host-nopie:$PATH" python3 test/ssh_host/run_regression.py
 ```
 
-Команды, exit codes и логи шагов записываются в `output/ssh-regression/`.
-UBSan findings останавливают runner. Portable crypto backend и модель ASM ABI
-проверяют C-код и соглашения об обмене данными; исполнения target ASM они не
-заменяют.
+Step commands, exit codes and logs are saved under `output/ssh-regression/`.
+UBSan findings stop the runner. The portable crypto backend and ASM-ABI model
+exercise C code and data layout; they do not execute target assembler.
 
-## Проверенные результаты
+## Validated results
 
-Результаты ниже относятся к чистому коммиту **`75751d4`**, Debian 12,
-SDCC 4.6.0 #16555 с патчами проекта, GCC 12.2, Clang 14.0.6, Python 3.11.2,
-cryptography 38.0.4 и OpenSSH 9.2p1. Host-тесты использовали non-PIE с
-ASan/UBSan. Более поздние изменения документации не являются повторной сборкой
-этого коммита; версия и хеш нового образа могут отличаться.
+These measurements describe clean code commit **`75751d4`**, Debian 12,
+patched SDCC 4.6.0 #16555, GCC 12.2, Clang 14.0.6, Python 3.11.2,
+cryptography 38.0.4 and OpenSSH 9.2p1. Host checks used non-PIE with ASan/UBSan.
+Subsequent documentation commits are not a rebuild of this commit; newly built
+images may have different version strings and hashes.
 
-| Проверка | Результат |
+| Check | Result |
 | --- | --- |
-| Парсер | 907 assertions и 20000 deterministic cases |
-| Владение выводом | 31 ownership check |
-| Реальный uIP + HTTP + SSH | Retransmit, partial ACK, output ownership и deadlines прошли |
-| Текущий upstream HTTP/TCP/upload bench с SSH и двумя слотами | 125 checks прошли |
-| Производственный ChaCha C-адаптер | 48 сравнений с независимым cryptography прошли |
-| Crypto differential | По 2356 cases для обычного и sanitized backend |
-| Ed25519 / SHA | RFC8032 vectors 1–3 и 84 SHA streaming cases прошли |
-| OpenSSH loopback | 4 последовательных KEX и зашифрованных отказа auth |
-| Upstream subsystem suite | 14 групп, STP/LACP sandbox прошли |
-| GoodTop SSH off/on | Обе `CI=1` сборки без предупреждений прошли |
-| Образы | 524288 байт, модель, заголовок `004002`, CRC16 `0xb001` проверены |
+| Parser | 907 assertions and 20000 deterministic cases passed |
+| Output ownership | 31 checks passed |
+| Actual uIP + HTTP + SSH | Retransmission, partial ACK, ownership and deadlines passed |
+| Current upstream HTTP/TCP/upload bench with SSH and two slots | 125 checks passed |
+| Production ChaCha C adapter | 48 comparisons against independent cryptography passed |
+| Crypto differential | 2356 cases each for native and sanitized backends passed |
+| Ed25519 / SHA | RFC8032 vectors 1–3 and 84 SHA streaming cases passed |
+| OpenSSH loopback | 4 sequential KEX exchanges and encrypted auth failures passed |
+| Upstream subsystem suite | 14 groups and STP/LACP sandbox passed |
+| GoodTop SSH off/on | Both CI=1 builds passed without warnings |
+| Images | Size 524288, model, header `004002` and CRC16 `0xb001` checked |
 
-OpenSSH fixture пока **не проверяет успешный login/exec**. Часть транспортных
-тестов задаёт authenticated state для изоляции transport ownership; это не
-доказательство успешной сквозной авторизации.
+The OpenSSH fixture **does not yet test successful login/exec**. Some transport
+fixtures seed authenticated state to isolate ownership; that is not proof of
+successful end-to-end authentication.
 
-### Память
+### Memory
 
-Все значения размеров в байтах; остаток банка считается относительно окна 49152.
+Sizes are bytes; bank margin is relative to the 49152-byte mapped window.
 
-| Профиль | Static XDATA | Область стека | Initial SP | BANK1 остаток | BANK2 остаток | BANK3 остаток | BANK4 остаток |
+| Profile | Static XDATA | Stack allocation | Initial SP | BANK1 margin | BANK2 margin | BANK3 margin | BANK4 margin |
 | --- | ---: | ---: | --- | ---: | ---: | ---: | ---: |
 | SSH off | 16777 | 148 | `0x6b` | 8246 | 9482 | 16873 | 28425 |
 | SSH on | 24911 | 133 | `0x7a` | 7688 | 9482 | 7313 | 5017 |
 
-SSH добавляет 8134 байта XDATA. Область стека 133 байта — это выделенный диапазон,
-не доказанный свободный запас. Анализ максимальной глубины должен учитывать
-ISR, bank-call overhead, overlay и повторный вход через CLI/idle.
+SSH adds 8134 bytes of XDATA. The 133-byte stack allocation is not a proven
+free reserve. Maximum-depth analysis must include interrupts, bank-call
+overhead, overlays and re-entry through CLI/idle.
 
-Первоначальный перенос дал BANK4=53554 и был отклонён imagebuilder. Размещение
-SHA в BANK3 устранило переполнение; новая map-проверка также отвергает исходную
-переполненную карту. Новый ChaCha-тест выявил UB в `wstate[64+i]`; доступ
-исправлен через байтовое представление всей структуры и перепроверен UBSan.
+The initial port allocated 53554 bytes in BANK4 and was rejected by
+imagebuilder. Moving SHA into BANK3 fixed the overflow; the map check also
+rejects the original overflowing layout. A new ChaCha test exposed UB in
+`wstate[64+i]`; access now uses the enclosing structure's byte representation
+and passes UBSan.
 
-### Хеши контрольных образов `75751d4`
+### Reference image hashes for `75751d4`
 
-Одинаковое имя `rtlplayground-v0.1.0-75751d4-GOODTOP_GT_ST024M.bin` относится к
-двум разным файлам в отдельных каталогах профилей:
+Both profiles use the filename
+`rtlplayground-v0.1.0-75751d4-GOODTOP_GT_ST024M.bin`; their files are stored in
+separate profile directories:
 
-- SSH off SHA256: `9255f467568dbcf6bec2c4cce5dbf6a7d7824161063e9090e7af39c6b152c9a3`;
+- SSH off SHA256: `9255f467568dbcf6bec2c4cce5dbf6a7d7824161063e9090e7af39c6b152c9a3`.
 - SSH on SHA256: `772cad5024718b9d5cabd696c9fc5caca2e91d430604b4fe4b6e23ae08876840`.
 
-Это идентификаторы лабораторных результатов, а не рекомендация к установке.
-Образы и журналы среды сборки не включены в Git; публикуется сводка измерений.
+These identify laboratory results, not deployment-ready releases. Images and
+environment logs are excluded from Git; the measurement summary is published.
 
-## Что ещё нужно сделать
+## Remaining work
 
-| Этап | Состояние |
+| Stage | Status |
 | --- | --- |
-| A — baseline legacy SSH off/on и upstream | Завершён |
-| B — перенос на upstream, regression tests и target builds | Завершён |
-| C — ключи, RNG, stack/IRQ bound | Следующий этап |
-| D — strict KEX/rekey, auth, CLI и lifecycle | Не завершён |
-| E — полная offline-приёмка, включая успешный E2E login/exec | Не завершён |
-| F — реальный GoodTop, VLAN/HTTP/forwarding и recovery | Не выполнялся |
-| G — приёмка и выпуск | Не выполнялся |
+| A — legacy SSH off/on and upstream baseline | Complete |
+| B — upstream port, regression tests and target builds | Complete |
+| C — keys, RNG and stack/IRQ bound | Next |
+| D — strict KEX/rekey, authentication, CLI and lifecycle | Incomplete |
+| E — full offline acceptance, including successful E2E login/exec | Incomplete |
+| F — physical GoodTop, VLAN/HTTP/forwarding and recovery | Not performed |
+| G — acceptance and release | Not performed |
 
-Обязательные незакрытые вопросы: уникальный host key и его сохранение,
-непредсказуемые эфемерные ключи после reboot/power loss, строгая проверка
-идентичности пользователя, сравнение пароля и пределы попыток, strict KEX,
-rekey, полный стек с ISR и bank calls. Сохраняется номинальный 30-секундный
-TCP idle timeout. Проверку пользовательских публичных ключей первая версия
-не заявляет. Реальные VLAN, forwarding и восстановление устройства не проверены.
+Open requirements include unique persistent host keys, unpredictable ephemeral
+keys across reboot/power loss, username enforcement, password comparison and
+attempt limits, strict KEX, rekey, and a complete stack bound including IRQs
+and bank calls. The nominal 30-second TCP idle close remains. User public-key
+authentication is not claimed for the first version. Physical VLAN isolation,
+forwarding and device recovery have not been tested.
 
-Обновление рабочего свитча требует отдельного решения и доступного способа
-восстановления. Наличие HTTP updater само по себе восстановление не гарантирует.
+Installing on a working switch requires a separate decision and a usable
+recovery procedure. An available HTTP updater does not itself guarantee recovery.
 
 ---
 
