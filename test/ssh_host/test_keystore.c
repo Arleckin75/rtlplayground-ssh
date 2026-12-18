@@ -102,6 +102,14 @@ int main(int argc, char **argv)
 		max_used = ks_seq; last = ks_seq; checks += 4;
 	}
 
+	/* foreign data in either sector is never erased unless the operator allows it */
+	{ memset(fl, 0xff, sizeof fl); fl[100] = 0x42; ks_allow_erase = 0;
+	  memcpy(ks_seed_in, seed, 32); memcpy(ks_pub_in, pub, 32);
+	  assert(ssh_keystore_provision() == KS_FLASH && fl[100] == 0x42); checks += 2;
+	  memset(fl, 0xff, sizeof fl); fl[KS_SECTOR_SIZE + 7] = 0x13;
+	  assert(ssh_keystore_provision() == KS_FLASH && fl[KS_SECTOR_SIZE + 7] == 0x13); checks += 2;
+	  assert(ssh_keystore_init() == KS_EMPTY); checks++;
+	  ks_allow_erase = 1; assert(ssh_keystore_provision() == KS_OK); ks_allow_erase = 0; checks++; }
 	/* a corrupted newest record is ignored and the previous epoch is used */
 	{ ssh_keystore_init(); uint32_t cur = ks_seq;
 	  for (unsigned off = 0; off < sizeof fl; off += KS_RECORD_SIZE) if (fl[off] == 'R' && (((uint32_t)fl[off+8]<<24)|((uint32_t)fl[off+9]<<16)|((uint32_t)fl[off+10]<<8)|fl[off+11]) == cur) fl[off + 20] ^= 1;

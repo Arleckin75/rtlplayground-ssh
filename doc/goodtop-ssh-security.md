@@ -89,6 +89,10 @@ inspection, and fingerprint comparison against real `ssh-keygen`.
 
 ## Flash regions: source evidence, not a free-space allocation
 
+> A fuller, evidence-tagged map is in [goodtop-ssh-flash-map.md](goodtop-ssh-flash-map.md).
+> It finds no region proved free; the key store refuses to erase sectors it
+> does not own.
+
 The following describes the 2 MiB GoodTop source profile. It is not a readback
 or verification of a physical unit's flash contents.
 

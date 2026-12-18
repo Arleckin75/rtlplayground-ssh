@@ -35,6 +35,11 @@ uint8_t ks_hal_program(void) __banked;  /* program (erased target), then verify 
 /* Base address of sector A; sector B follows at +KS_SECTOR_SIZE. */
 extern __xdata uint32_t ks_base;
 
+/* Set to 1 only by an explicit operator action: allows the first provisioning to
+ * erase sectors that are not blank. Default 0: foreign/unknown data is never
+ * erased and provisioning fails (KS_FLASH). */
+extern __xdata uint8_t ks_allow_erase;
+
 /* Inputs/outputs by global (no parameters on the 8051). */
 extern __xdata uint8_t ks_seed_in[32];   /* provisioning input */
 extern __xdata uint8_t ks_pub_in[32];

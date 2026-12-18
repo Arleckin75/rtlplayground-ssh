@@ -26,6 +26,7 @@ static __xdata uint8_t best_sector;      /* 0 = A, 1 = B */
 static __xdata uint8_t best_slot;
 static __xdata uint8_t i, j, k, v, blank;
 static __xdata uint32_t seq_tmp;
+__xdata uint8_t ks_allow_erase;   /* operator-confirmed: may erase non-blank sectors on first use */
 static __xdata uint8_t q_sec, q_slot;   /* arguments of slot_addr()/load_slot() */
 
 static __code const uint8_t magic[8] = {'R','T','L','P','K','S','0','1'};
@@ -152,10 +153,15 @@ static uint8_t append(void)
 		}
 		q_sec = !best_sector;
 	} else {
+		q_sec = 1;
+		if (!sector_blank() && !ks_allow_erase) return 0;
 		q_sec = 0;
 	}
-	/* other sector: it holds only superseded records */
+	/* other sector: it holds only superseded records. Before the first record
+	 * exists nothing is known to be ours, so a non-blank sector is refused
+	 * (it may hold vendor data) unless the operator allowed the erase. */
 	if (!sector_blank()) {
+		if (!have && !ks_allow_erase) return 0;
 		ks_hal_addr = ks_base + (uint32_t)q_sec * KS_SECTOR_SIZE;
 		if (!ks_hal_erase()) return 0;
 	}
