@@ -1,0 +1,340 @@
+{
+  "stage": "C-in-progress",
+  "source_commit": "7c3f65c1a03780241f60088cb23a5362f47383bc",
+  "clean_source": true,
+  "deployment_admitted": false,
+  "user_public_key_login_implemented": false,
+  "user_public_key_login_required_for_acceptance": true,
+  "hardware_tested": false,
+  "device_key_store_implemented": false,
+  "production_rng_implemented": false,
+  "provisioning_tool": {
+    "host_side_only": true,
+    "ephemeral_test_keys_only": true,
+    "checks": 25,
+    "platform": "POSIX",
+    "record_bytes": 104
+  },
+  "tests": {
+    "full_runner_exit": 0,
+    "build_policy_checks": 5,
+    "upstream_http_with_ssh_checks": 125,
+    "chacha_adapter_cases": 48,
+    "openssh_kex_auth_failure_exchanges": 4
+  },
+  "profiles": {
+    "off": {
+      "exit": 0,
+      "static_xdata": 16777,
+      "stack_allocation": 148,
+      "initial_sp": "0x6b",
+      "banks": {
+        "BANK2": {
+          "bytes": 39670,
+          "margin": 9482
+        },
+        "BANK3": {
+          "bytes": 32279,
+          "margin": 16873
+        },
+        "BANK1": {
+          "bytes": 40906,
+          "margin": 8246
+        },
+        "BANK4": {
+          "bytes": 20727,
+          "margin": 28425
+        }
+      },
+      "image": {
+        "file": "rtlplayground-v0.1.0-7c3f65c-GOODTOP_GT_ST024M.bin",
+        "bytes": 524288,
+        "sha256": "b8b542d99194a5c4a00a22a20c0b8a79d064990d77178cb51a0a81485a1725e3",
+        "crc": "PASS",
+        "contains_public_lab_scalar": false
+      },
+      "stack_admission_exit": 2,
+      "stack_admitted": false,
+      "leaf_isrs": {
+        "_isr_timer0": {
+          "leaf_frame_known": true,
+          "software_push_peak": 0,
+          "with_hardware_return_pc": 2
+        },
+        "_isr_timer2": {
+          "leaf_frame_known": true,
+          "software_push_peak": 8,
+          "with_hardware_return_pc": 10
+        },
+        "_isr_serial": {
+          "leaf_frame_known": true,
+          "software_push_peak": 5,
+          "with_hardware_return_pc": 7
+        },
+        "_isr_ext0": {
+          "leaf_frame_known": true,
+          "software_push_peak": 0,
+          "with_hardware_return_pc": 2
+        },
+        "_isr_ext1": {
+          "leaf_frame_known": true,
+          "software_push_peak": 0,
+          "with_hardware_return_pc": 2
+        },
+        "_isr_ext2": {
+          "leaf_frame_known": true,
+          "software_push_peak": 0,
+          "with_hardware_return_pc": 2
+        },
+        "_isr_ext3": {
+          "leaf_frame_known": true,
+          "software_push_peak": 0,
+          "with_hardware_return_pc": 2
+        }
+      },
+      "unresolved_call_symbols": [
+        "__divuint",
+        "__gptrget",
+        "__gptrput",
+        "__moduint",
+        "__mulint",
+        "__mullong"
+      ]
+    },
+    "lab": {
+      "exit": 0,
+      "static_xdata": 24911,
+      "stack_allocation": 133,
+      "initial_sp": "0x7a",
+      "banks": {
+        "BANK2": {
+          "bytes": 39670,
+          "margin": 9482
+        },
+        "BANK3": {
+          "bytes": 41839,
+          "margin": 7313
+        },
+        "BANK1": {
+          "bytes": 41464,
+          "margin": 7688
+        },
+        "BANK4": {
+          "bytes": 44135,
+          "margin": 5017
+        }
+      },
+      "image": {
+        "file": "rtlplayground-v0.1.0-7c3f65c-GOODTOP_GT_ST024M.bin",
+        "bytes": 524288,
+        "sha256": "4ee5cf10cf5c2ff71680b3eb80331828c7ecfdb1366c063ee796a7128ae86082",
+        "crc": "PASS",
+        "contains_public_lab_scalar": true
+      },
+      "stack_admission_exit": 2,
+      "stack_admitted": false,
+      "leaf_isrs": {
+        "_isr_timer0": {
+          "leaf_frame_known": true,
+          "software_push_peak": 0,
+          "with_hardware_return_pc": 2
+        },
+        "_isr_timer2": {
+          "leaf_frame_known": true,
+          "software_push_peak": 8,
+          "with_hardware_return_pc": 10
+        },
+        "_isr_serial": {
+          "leaf_frame_known": true,
+          "software_push_peak": 5,
+          "with_hardware_return_pc": 7
+        },
+        "_isr_ext0": {
+          "leaf_frame_known": true,
+          "software_push_peak": 0,
+          "with_hardware_return_pc": 2
+        },
+        "_isr_ext1": {
+          "leaf_frame_known": true,
+          "software_push_peak": 0,
+          "with_hardware_return_pc": 2
+        },
+        "_isr_ext2": {
+          "leaf_frame_known": true,
+          "software_push_peak": 0,
+          "with_hardware_return_pc": 2
+        },
+        "_isr_ext3": {
+          "leaf_frame_known": true,
+          "software_push_peak": 0,
+          "with_hardware_return_pc": 2
+        }
+      },
+      "unresolved_call_symbols": [
+        "__divuint",
+        "__gptrget",
+        "__gptrput",
+        "__moduint",
+        "__mulint",
+        "__mullong"
+      ]
+    },
+    "off-health": {
+      "exit": 0,
+      "static_xdata": 16839,
+      "stack_allocation": 148,
+      "initial_sp": "0x6b",
+      "banks": {
+        "BANK2": {
+          "bytes": 41573,
+          "margin": 7579
+        },
+        "BANK3": {
+          "bytes": 32279,
+          "margin": 16873
+        },
+        "BANK1": {
+          "bytes": 40906,
+          "margin": 8246
+        },
+        "BANK4": {
+          "bytes": 20727,
+          "margin": 28425
+        }
+      },
+      "image": {
+        "file": "rtlplayground-v0.1.0-7c3f65c-GOODTOP_GT_ST024M.bin",
+        "bytes": 524288,
+        "sha256": "2b581c7e4b588ceea973776f84cfe55bd2e9bdd942e7e82adcfa0b9a551f9ed4",
+        "crc": "PASS",
+        "contains_public_lab_scalar": false
+      },
+      "stack_admission_exit": 2,
+      "stack_admitted": false,
+      "leaf_isrs": {
+        "_isr_timer0": {
+          "leaf_frame_known": true,
+          "software_push_peak": 0,
+          "with_hardware_return_pc": 2
+        },
+        "_isr_timer2": {
+          "leaf_frame_known": true,
+          "software_push_peak": 8,
+          "with_hardware_return_pc": 10
+        },
+        "_isr_serial": {
+          "leaf_frame_known": true,
+          "software_push_peak": 5,
+          "with_hardware_return_pc": 7
+        },
+        "_isr_ext0": {
+          "leaf_frame_known": true,
+          "software_push_peak": 0,
+          "with_hardware_return_pc": 2
+        },
+        "_isr_ext1": {
+          "leaf_frame_known": true,
+          "software_push_peak": 0,
+          "with_hardware_return_pc": 2
+        },
+        "_isr_ext2": {
+          "leaf_frame_known": true,
+          "software_push_peak": 0,
+          "with_hardware_return_pc": 2
+        },
+        "_isr_ext3": {
+          "leaf_frame_known": true,
+          "software_push_peak": 0,
+          "with_hardware_return_pc": 2
+        }
+      },
+      "unresolved_call_symbols": [
+        "__divuint",
+        "__gptrget",
+        "__gptrput",
+        "__moduint",
+        "__mulint",
+        "__mullong"
+      ]
+    },
+    "lab-health": {
+      "exit": 0,
+      "static_xdata": 24973,
+      "stack_allocation": 128,
+      "initial_sp": "0x7f",
+      "banks": {
+        "BANK2": {
+          "bytes": 41755,
+          "margin": 7397
+        },
+        "BANK3": {
+          "bytes": 41839,
+          "margin": 7313
+        },
+        "BANK1": {
+          "bytes": 41464,
+          "margin": 7688
+        },
+        "BANK4": {
+          "bytes": 44135,
+          "margin": 5017
+        }
+      },
+      "image": {
+        "file": "rtlplayground-v0.1.0-7c3f65c-GOODTOP_GT_ST024M.bin",
+        "bytes": 524288,
+        "sha256": "5d738484429df327b840ec4596467d120f8ad1ddcfee9c47a5af7b591b6018c9",
+        "crc": "PASS",
+        "contains_public_lab_scalar": true
+      },
+      "stack_admission_exit": 2,
+      "stack_admitted": false,
+      "leaf_isrs": {
+        "_isr_timer0": {
+          "leaf_frame_known": true,
+          "software_push_peak": 0,
+          "with_hardware_return_pc": 2
+        },
+        "_isr_timer2": {
+          "leaf_frame_known": true,
+          "software_push_peak": 8,
+          "with_hardware_return_pc": 10
+        },
+        "_isr_serial": {
+          "leaf_frame_known": true,
+          "software_push_peak": 5,
+          "with_hardware_return_pc": 7
+        },
+        "_isr_ext0": {
+          "leaf_frame_known": true,
+          "software_push_peak": 0,
+          "with_hardware_return_pc": 2
+        },
+        "_isr_ext1": {
+          "leaf_frame_known": true,
+          "software_push_peak": 0,
+          "with_hardware_return_pc": 2
+        },
+        "_isr_ext2": {
+          "leaf_frame_known": true,
+          "software_push_peak": 0,
+          "with_hardware_return_pc": 2
+        },
+        "_isr_ext3": {
+          "leaf_frame_known": true,
+          "software_push_peak": 0,
+          "with_hardware_return_pc": 2
+        }
+      },
+      "unresolved_call_symbols": [
+        "__divuint",
+        "__gptrget",
+        "__gptrput",
+        "__moduint",
+        "__mulint",
+        "__mullong"
+      ]
+    }
+  },
+  "production_build_exit": 2
+}

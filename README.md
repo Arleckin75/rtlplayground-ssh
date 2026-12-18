@@ -8,9 +8,29 @@ branch and the repository's default branch.
 
 **Status, 18 December 2026: stages A/B are complete; the prototype has passed
 offline checks. It is not ready for deployment or trusted management access.**
-SSH is excluded by default. `SSH=1` enables the laboratory prototype, including
+SSH is excluded by default. `SSH=1` alone is rejected;
+`SSH=1 SSH_LAB=1` explicitly enables the laboratory prototype, including
 its public shared development host key and unestablished source of randomness.
 This version has not run on a physical GoodTop switch.
+
+**Required end result:** enroll the owner's Ed25519 public key on the switch
+and log in from the PC without a password. The private key stays on the PC.
+User public-key authentication is not implemented yet; host identity signing
+and the inherited password path do not satisfy this acceptance requirement.
+
+### Stage C progress
+
+The shared signing identity is isolated in a guarded test fixture. A POSIX
+offline provisioning tool has 25 temporary-key checks, including real OpenSSH
+fingerprint comparison, corruption and unsafe-file rejection. Five policy
+checks reject unsupported deployment builds. This provisions a host-key record,
+not the owner's authorized login key, and does not write a switch.
+
+Target builds cover SSH off/lab and separate HEALTH profiles. The HEALTH dump
+now identifies both TCP slots, and its parameter storage avoids direct-RAM
+overlay exhaustion. The stack inventory reports missing proof rather than
+admitting deployment. RNG, flash key storage and full stack/IRQ bounds remain
+open; see [stage C details](doc/goodtop-ssh-security.md).
 
 ## Implementation
 
@@ -68,7 +88,7 @@ cd rtlplayground-ssh
 # Dependencies and SDCC details are in the upstream section below.
 # The first make builds SDCC 4.6.0 with the project's patches.
 make -j2 CI=1 MACHINE=GOODTOP_GT_ST024M SSH=0 BUILDDIR=output/ssh-0
-make -j2 CI=1 MACHINE=GOODTOP_GT_ST024M SSH=1 BUILDDIR=output/ssh-1
+make -j2 CI=1 MACHINE=GOODTOP_GT_ST024M SSH=1 SSH_LAB=1 BUILDDIR=output/ssh-1
 ```
 
 The target is `GOODTOP_GT_ST024M`, PCB `PCB_SWTG024AS_A_V2_0_1_19650`, RTL8372.
@@ -176,7 +196,7 @@ environment logs are excluded from Git; the measurement summary is published.
 | --- | --- |
 | A — legacy SSH off/on and upstream baseline | Complete |
 | B — upstream port, regression tests and target builds | Complete |
-| C — keys, RNG and stack/IRQ bound | Next |
+| C — keys, RNG and stack/IRQ bound | In progress; deployment blocked |
 | D — strict KEX/rekey, authentication, CLI and lifecycle | Incomplete |
 | E — full offline acceptance, including successful E2E login/exec | Incomplete |
 | F — physical GoodTop, VLAN/HTTP/forwarding and recovery | Not performed |
@@ -185,8 +205,8 @@ environment logs are excluded from Git; the measurement summary is published.
 Open requirements include unique persistent host keys, unpredictable ephemeral
 keys across reboot/power loss, username enforcement, password comparison and
 attempt limits, strict KEX, rekey, and a complete stack bound including IRQs
-and bank calls. The nominal 30-second TCP idle close remains. User public-key
-authentication is not claimed for the first version. Physical VLAN isolation,
+and bank calls. The nominal 30-second TCP idle close remains. Owner public-key
+login is now required for acceptance, but remains unimplemented. Physical VLAN isolation,
 forwarding and device recovery have not been tested.
 
 Installing on a working switch requires a separate decision and a usable

@@ -43,11 +43,11 @@ Use a Linux checkout with real symlinks and the project's patched SDCC 4.6.0:
 
 ```sh
 make -j2 CI=1 MACHINE=GOODTOP_GT_ST024M SSH=0 BUILDDIR=output/ssh-0
-make -j2 CI=1 MACHINE=GOODTOP_GT_ST024M SSH=1 BUILDDIR=output/ssh-1
+make -j2 CI=1 MACHINE=GOODTOP_GT_ST024M SSH=1 SSH_LAB=1 BUILDDIR=output/ssh-1
 python3 test/ssh_host/run_regression.py
 ```
 
-`SSH=0` is the default. `SSH=1` enables the experimental listener and shared
+`SSH=0` is the default. `SSH=1 SSH_LAB=1` enables the experimental listener and shared
 development identity. Build configuration is the public repository fixture;
 no settings from a working network belong in these sources or images.
 
@@ -87,6 +87,7 @@ README includes the tool versions, reproducible commands and non-PIE workaround.
   interactive idle policy from HTTP protection belongs to the protocol stage.
 - No GoodTop hardware execution, VLAN/forwarding measurement or recovery test.
 
-The next stage is C: key lifecycle, RNG design, and the conservative stack/IRQ
+Stage C is in progress: see [current safeguards and open admission gates](goodtop-ssh-security.md).
+It covers key lifecycle, RNG design, and the conservative stack/IRQ
 bound. Hardware installation still requires separate owner approval and a
 usable recovery procedure.
