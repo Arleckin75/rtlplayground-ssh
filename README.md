@@ -1,8 +1,30 @@
 # GoodTop GT-ST024M SSH development fork
 
-Experimental sources and development workspace. **Not production-ready; not validated on GoodTop RTL8372N.**
+**Актуальная интеграция находится в ветке
+[`integration/goodtop-ssh`](https://github.com/Arleckin75/rtlplayground-ssh/tree/integration/goodtop-ssh).**
+Там размещён подробный README: архитектура, сборка, команды тестирования,
+измеренные ресурсы, контрольные хеши и оставшиеся этапы.
 
-Start with [GOODTOP-SSH.md](GOODTOP-SSH.md) for branch provenance, known blockers and validation scope. The original project documentation follows below.
+На 18.12.2026 выполнены этапы A/B: baseline и перенос SSH на зафиксированный
+upstream. Полный offline runner с ASan/UBSan и обе сборки GoodTop SSH off/on
+прошли. Дополнительно проверены 125 upstream HTTP/TCP/upload cases с SSH и
+48 сравнений производственного ChaCha-адаптера. Исправлены переполнение BANK4
+и UB в доступе к общей структуре ChaCha.
+
+SSH-прототип занимает 24911 байт XDATA; область стека 133 байта, остаток BANK4
+5017 байт. Это не доказательство безопасности стека с прерываниями.
+Уникальные ключи, RNG, strict KEX/rekey и успешный E2E login/exec ещё требуют
+работы. На реальном GoodTop версия не запускалась; образы к установке не готовы.
+
+Эта default-ветка `work/goodtop-ssh` сохраняет прежнюю основу Checkpoint 5E.
+Команды сборки актуальной интеграции нужно выполнять после переключения на
+`integration/goodtop-ssh`. Исходные истории доступны в `main` и `source/*`.
+
+Подробнее: [README актуальной ветки](https://github.com/Arleckin75/rtlplayground-ssh/blob/integration/goodtop-ssh/README.md),
+[архитектура](https://github.com/Arleckin75/rtlplayground-ssh/blob/integration/goodtop-ssh/doc/goodtop-ssh-integration.md),
+[проверенные результаты](https://github.com/Arleckin75/rtlplayground-ssh/blob/integration/goodtop-ssh/doc/goodtop-ssh-validation.json).
+Историческое описание этой ветки — [GOODTOP-SSH.md](GOODTOP-SSH.md).
+Оригинальная документация проекта сохранена ниже.
 
 ---
 
