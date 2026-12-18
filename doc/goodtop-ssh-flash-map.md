@@ -51,6 +51,39 @@ Host-tested with foreign bytes in either sector (`keystore` test). It still
 cannot know what a refused sector contains; an operator who overrides the
 refusal could destroy vendor data.
 
+## Cross-check against a vendor dump of the same PCB (18 December 2026)
+
+A public 2 MiB dump of a Horaco HC-SWTG124AS was compared (read only, nothing
+executed or flashed). The project documentation lists that product on the same
+PCB (`PCB-SWTG024AS-A-V2.0.1_19650`) as the GoodTop GT-ST024M. A second public
+dump from the same repository holds only 512 KiB (blank from `0x6f000`) and
+says nothing about the upper flash.
+
+Vendor firmware layout in that dump (4 KiB granularity):
+
+| Range | Content |
+| --- | --- |
+| `0x000000–0x0f6fff` | vendor image, about 1 MiB |
+| `0x0f7000–0x1f8fff` | blank (`0xff`) |
+| `0x1f9000–0x1f9fff` | 4 KiB of data, purpose unknown: avoid |
+| `0x1fa000–0x1fbfff` | blank |
+| `0x1fc000–0x1fefff` | vendor MAC and settings (placeholder MAC in that dump) |
+| `0x1ff000–0x1fffff` | blank |
+
+The candidate sectors `0x1f0000` and `0x1f1000` are blank in the vendor
+firmware. This raises confidence that nothing vendor-owned lives there, but it
+stays **inferred, not proved** for this switch:
+
+* it is another unit, possibly another firmware revision;
+* the switch has since been flashed with RTLPlayground, which could have left
+  data of its own;
+* the vendor settings at `0x1fd000/0x1fe000` confirm that the top of the flash
+  is vendor territory, as already marked above.
+
+The readback of the real flash described above is still the only way to
+confirm. Dump files are kept outside the repository (third-party content, not
+redistributed here).
+
 ## What would turn U into S
 
 1. A readback of `0x100000–0x1fffff` (and `0x078000–0x07ffff`) of the real
