@@ -92,6 +92,9 @@ inspection, and fingerprint comparison against real `ssh-keygen`.
 > A fuller, evidence-tagged map is in [goodtop-ssh-flash-map.md](goodtop-ssh-flash-map.md).
 > It finds no region proved free; the key store refuses to erase sectors it
 > does not own.
+>
+> Owner-side steps and the read-only `flashscan` / `sshprov` commands are in
+> [goodtop-ssh-owner-checklist.md](goodtop-ssh-owner-checklist.md).
 
 The following describes the 2 MiB GoodTop source profile. It is not a readback
 or verification of a physical unit's flash contents.

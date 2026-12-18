@@ -269,6 +269,11 @@ endif
 CC_FLAGS += -DSSH -DSSH_LAB=1 -Itest/fixtures
 # SSH password login is off unless explicitly requested: with it a lost or
 # never-enrolled key would fall back to the web password.
+# Read-only flash survey command "flashscan" (diagnostic, not in default images)
+ifeq ($(FLASHSCAN),1)
+CC_FLAGS += -DFLASHSCAN=1
+endif
+
 ifeq ($(SSH_PASSWORD_LOGIN),1)
 CC_FLAGS += -DSSH_PASSWORD_LOGIN=1
 endif

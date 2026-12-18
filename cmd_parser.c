@@ -32,6 +32,9 @@
 #ifdef SSH
 #include "ssh/ssh_authorized_key.h"
 #endif
+#ifdef SSH_DEVICE_KEY
+#include "ssh/ssh_keystore.h"
+#endif
 
 #include "machine.h"
 #include "rtl837x_leds.h"
@@ -52,6 +55,9 @@ extern __code const uint8_t * __code const greeting;
 extern __code const uint8_t * __code const hex;
 
 extern __xdata uint8_t flash_buf[FLASH_BUF_SIZE];
+extern __xdata uint32_t flash_size;
+// Set by commands whose text must never reach the command history (and so the saved config)
+static __xdata uint8_t cmd_nohist;
 extern __xdata struct flash_region_t flash_region;
 
 extern __xdata char passwd[21];
@@ -450,6 +456,160 @@ static void cmd_error(__code const char *msg)
 	print_string("Error: ");
 	print_string(msg);
 }
+
+#ifdef SSH_DEVICE_KEY
+/* sshprov seed <64 hex> | sshprov pub <64 hex> | sshprov commit [erase]
+ * Loads the device host key into the key store. The secret is never written to
+ * the command history (and so never to the saved config) and is wiped from the
+ * command buffer as soon as it is parsed. The terminal that typed it still saw
+ * it: do this on the serial console, not over a logged session. `commit` fails
+ * if either sector holds data that is not ours, unless `erase` is given. */
+static __xdata uint8_t * __xdata sp_dst;
+static __xdata uint8_t sp_k;
+static __xdata uint8_t sp_n;
+static __xdata uint8_t sp_h;
+static __xdata uint8_t sp_c;
+static __xdata uint8_t sp_v;
+static __xdata uint8_t sp_bad;
+static __xdata uint8_t sp_staged;
+
+static void parse_sshprov(void)
+{
+	cmd_nohist = 1;
+	if (cmd_words_len == 3 && (cmd_compare(1, "seed") || cmd_compare(1, "pub"))) {
+		sp_staged |= cmd_compare(1, "seed") ? 1 : 2;
+		sp_dst = cmd_compare(1, "seed") ? ks_seed_in : ks_pub_in;
+		sp_k = cmd_words_b[2];
+		sp_bad = 0;
+		if (cmd_buffer[sp_k + 64] != NUL && cmd_buffer[sp_k + 64] != ' ')
+			sp_bad = 1;
+		for (sp_n = 0; sp_n < 32 && !sp_bad; sp_n++) {
+			sp_v = 0;
+			for (sp_h = 0; sp_h < 2; sp_h++) {
+				sp_c = cmd_buffer[sp_k + (sp_n << 1) + sp_h];
+				sp_v <<= 4;
+				if ((uint8_t)(sp_c - '0') < 10) {
+					sp_v |= sp_c - '0';
+				} else {
+					sp_c |= 0x20;
+					sp_c -= 'a';
+					if (sp_c > 5) { sp_bad = 1; break; }
+					sp_v |= sp_c + 10;
+				}
+			}
+			sp_dst[sp_n] = sp_v;
+		}
+		for (sp_n = 0; sp_n < 64; sp_n++)
+			cmd_buffer[sp_k + sp_n] = 'x';   // wipe the secret from the command buffer
+		if (sp_bad) {
+			for (sp_n = 0; sp_n < 32; sp_n++) sp_dst[sp_n] = 0;
+			sp_staged &= cmd_compare(1, "seed") ? 2 : 1;
+			cmd_error("sshprov seed|pub <64 hex digits>\n");
+			return;
+		}
+		print_string("staged\n");
+	} else if (cmd_words_len >= 2 && cmd_compare(1, "commit")) {
+		if (sp_staged != 3) {
+			cmd_error("stage both: sshprov seed <hex>, sshprov pub <hex>\n");
+			return;
+		}
+		ks_allow_erase = cmd_words_len == 3 && cmd_compare(2, "erase");
+		sp_c = ssh_keystore_provision();
+		ks_allow_erase = 0;
+		for (sp_n = 0; sp_n < 32; sp_n++) { ks_seed_in[sp_n] = 0; ks_pub_in[sp_n] = 0; }
+		sp_staged = 0;
+		if (sp_c == KS_OK)
+			print_string("Host key stored. Reboot to activate SSH.\n");
+		else
+			cmd_error("store refused: sectors hold other data or flash failed\n");
+	} else {
+		cmd_error("sshprov seed|pub <64 hex> | sshprov commit [erase]\n");
+	}
+}
+#endif
+
+#ifdef FLASHSCAN
+/* flashscan <6 hex digits, 4 KiB aligned> [<1-64 sectors>]: READ-ONLY survey of
+ * flash content, to learn which sectors are blank (all 0xff) before one is
+ * given to the SSH key store. Never erases or programs. Not stored in the
+ * command history, so it is never replayed from the startup configuration.
+ * Build with FLASHSCAN=1; not part of default images. */
+static __xdata uint32_t fs_addr;
+static __xdata uint32_t fs_run;
+static __xdata uint16_t fs_nonff;
+static __xdata uint16_t fs_first;
+static __xdata uint16_t fs_sum;
+static __xdata uint16_t fs_i;
+static __xdata uint8_t fs_left;
+static __xdata uint8_t fs_blk;
+static __xdata uint8_t fs_run_open;
+
+static void fs_close_run(void)
+{
+	if (!fs_run_open)
+		return;
+	fs_run_open = 0;
+	print_long(fs_run); write_char('-'); print_long(fs_addr - 1);
+	print_string(" BLANK\n");
+}
+
+static void parse_flashscan(void)
+{
+	cmd_nohist = 1;
+	if (cmd_words_len < 2 || cmd_words_len > 3)
+		goto err;
+	// exactly six hex digits (atoi_hex mis-aligns odd digit counts)
+	fs_i = cmd_words_b[1];
+	if (cmd_buffer[fs_i + 5] == NUL || cmd_buffer[fs_i + 5] == ' ' ||
+	    (cmd_buffer[fs_i + 6] != NUL && cmd_buffer[fs_i + 6] != ' '))
+		goto err;
+	if (atoi_hex(cmd_words_b[1]) != 3)
+		goto err;
+	fs_addr = ((uint32_t)hexvalue[0] << 16) | ((uint32_t)hexvalue[1] << 8) | hexvalue[2];
+	fs_left = 1;
+	if (cmd_words_len == 3) {
+		if (!atoi_short(cmd_words_b[2]) || !atoi_results_short || atoi_results_short > 64)
+			goto err;
+		fs_left = atoi_results_short;
+	}
+	if ((fs_addr & (FLASH_SECTOR_SIZE - 1)) || !flash_size
+	    || fs_addr + ((uint32_t)fs_left << 12) > flash_size)
+		goto err;
+
+	fs_run_open = 0;
+	while (fs_left--) {
+		fs_nonff = 0; fs_sum = 0; fs_first = 0xffff;
+		for (fs_blk = 0; fs_blk < 8; fs_blk++) {
+			flash_region.addr = fs_addr + ((uint32_t)fs_blk << 9);
+			flash_region.len = FLASH_BUF_SIZE;
+			flash_read_bulk(flash_buf);
+			for (fs_i = 0; fs_i < FLASH_BUF_SIZE; fs_i++) {
+				if (flash_buf[fs_i] != 0xff) {
+					if (fs_first == 0xffff)
+						fs_first = ((uint16_t)fs_blk << 9) + fs_i;
+					fs_nonff++;
+					fs_sum += flash_buf[fs_i];
+				}
+			}
+		}
+		if (!fs_nonff) {
+			if (!fs_run_open) { fs_run = fs_addr; fs_run_open = 1; }
+		} else {
+			fs_close_run();
+			print_long(fs_addr);
+			print_string(" DATA n="); print_short(fs_nonff);
+			print_string(" first="); print_short(fs_first);
+			print_string(" sum="); print_short(fs_sum);
+			write_char('\n');
+		}
+		fs_addr += FLASH_SECTOR_SIZE;
+	}
+	fs_close_run();
+	return;
+err:
+	cmd_error("flashscan <6-hex-digit 4K-aligned addr> [1-64 sectors]\n");
+}
+#endif
 
 
 static uint8_t name_char(uint8_t c)
@@ -2095,6 +2255,16 @@ void cmd_parser(void) __banked
 		} else if (cmd_compare(0, "rnd")) {
 			parse_rnd();
 		}
+#ifdef SSH_DEVICE_KEY
+		else if (cmd_compare(0, "sshprov")) {
+			parse_sshprov();
+		}
+#endif
+#ifdef FLASHSCAN
+		else if (cmd_compare(0, "flashscan")) {
+			parse_flashscan();
+		}
+#endif
 #ifdef SSH
 		else if (cmd_compare(0,"sshkey")) {
 			if(cmd_words_len==1 || (cmd_words_len==2 && cmd_compare(1,"show"))) {
@@ -2156,7 +2326,9 @@ void cmd_parser(void) __banked
 		}
 
 
-		if (save_cmd && cmd_words_len && err_status == ERR_OK) {
+		if (cmd_nohist)
+			cmd_nohist = 0;
+		else if (save_cmd && cmd_words_len && err_status == ERR_OK) {
 			// Find end of the cmd-buffer, looking for the NUL-byte.
 			uint8_t i = cmd_words_b[cmd_words_len - 1];
 			do {
