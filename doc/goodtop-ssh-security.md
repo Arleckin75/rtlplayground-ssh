@@ -174,6 +174,42 @@ or an unproved source. The existing void-return random callback is not such a
 readiness/failure API. Neither provisioning a host key nor passing statistical
 tests closes this gate.
 
+## Worst-case stack bound
+
+`tools/ssh_stack_bound.py` computes a call-graph bound from the emitted
+per-module assembly plus the six SDCC runtime routines disassembled from the
+linked image (`__divuint`, `__gptrget`, `__gptrput`, `__moduint`, `__mulint`,
+`__mullong`: 0, 0, 0, 0, 1 and 0 bytes). It models push/pop, `inc/dec sp`,
+reentrant frames (`mov a,sp / mov _bp,a / add a,#N / mov sp,a` and
+`mov sp,_bp`) and the bank-call thunk; recursion, indirect calls and any stack
+write it cannot model are reported as issues. A nine-scenario self-test
+(`stack-bound` in the regression runner) checks it against hand-computed
+depths, including frames, branches, banked calls, tail jumps, recursion,
+unknown stack writes, interrupts and library routines from image bytes.
+
+| Profile | Allocated | Foreground peak | + two nested IRQ levels | + every IRQ nested |
+| --- | ---: | ---: | ---: | ---: |
+| SSH off | 148 | 80 | 97 | 107 |
+| SSH lab | 133 | 82 | 99 | 109 |
+| SSH lab + HEALTH | 129 | 82 | 99 | 109 |
+| lab, device key | 133 | 82 | 99 | 109 |
+| lab + HEALTH, device key | 128 | 82 | 99 | 109 |
+
+All five analyses are complete with no issues, 481 functions each. The
+deepest foreground path is the command/config machinery, not SSH (80 bytes
+with SSH off). Even if every one of the seven ISRs could nest, the bound stays
+at least 19 bytes below the allocation. Timer 2 (10 bytes) and serial (7) are
+the largest frames; the other IRQs are bare returns.
+
+What this does not prove: it assumes two-byte hardware return addresses, a
+standard 8051 interrupt model and the checked thunk; the RTL8372N's real
+nesting contract is not established (the all-nested figure removes the
+dependence on priority levels, not on the return-address size); nothing was
+measured on a running switch (the `health` stack watermark exists for that);
+and the model is a static analysis of the compiler output, so hand-written
+assembly that manipulates the stack in a way it does not recognise would show
+up only as an issue, never silently.
+
 ## Stack inventory and admission
 
 `tools/ssh_stack_inventory.py` inspects emitted target ASM and the linker memory

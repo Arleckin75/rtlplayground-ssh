@@ -214,6 +214,11 @@ Two limits it found: the config reader skips lines longer than 126 characters
 lost on replay) and the tokenizer allows at most 11 comment words. Keep the
 comment short.
 
+Stack: `tools/ssh_stack_bound.py` now gives a complete static call-graph bound
+for all profiles (82 bytes foreground, at most 109 with every interrupt nested,
+against 128-148 allocated; assumptions in the security document). Nothing was
+measured on hardware.
+
 Stage C progress: a device host-key/entropy store prototype exists
 (`ssh/ssh_keystore.c`, `SSH_DEVICE_KEY=1`), tested against simulated torn
 flash writes; no flash address is chosen and it is not provisioned or run on

@@ -50,6 +50,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding,PublicFormat
 _pub=Ed25519PrivateKey.from_private_bytes(bytes(range(32))).public_key()
 run('authorized-key',[str(O/'authorized-key')],input=_pub.public_bytes(Encoding.OpenSSH,PublicFormat.OpenSSH)+b'\n'+_pub.public_bytes(Encoding.Raw,PublicFormat.Raw).hex().encode()+b'\n')
+run('stack-bound',[sys.executable,'test/ssh_host/test_stack_bound.py'])
 run('keystore-build',common+['test/ssh_host/test_keystore.c','ssh/ssh_keystore.c','crypto/sha256.c','crypto/sha512.c','-o',str(O/'keystore')])
 run('keystore',[sys.executable,'test/ssh_host/test_keystore.py',str(O/'keystore')])
 run('sshkey-config',[sys.executable,'test/ssh_host/test_sshkey_config.py'])
