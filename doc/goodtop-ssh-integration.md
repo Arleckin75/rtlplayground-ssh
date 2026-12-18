@@ -67,9 +67,12 @@ image assembly. This rejects the initial 53554-byte BANK4 allocation, even
 though SDCC linking itself succeeded. It checks placement, not a chosen runtime
 stack reserve. The normal imagebuilder's size checks are also retained.
 
-On CT104, host compiler wrappers from the stage A environment add non-PIE for
+In the validation environment, host compiler wrappers add non-PIE for
 the sanitizer runtime issue; ASan/UBSan stay enabled, and UBSan errors stop the
 runner. Host/target output and full failure/success logs are kept outside Git.
+The [public validation summary](goodtop-ssh-validation.json) records the exact
+tested source commit, target resources, image hashes and test counts. The root
+README includes the tool versions, reproducible commands and non-PIE workaround.
 
 ## Limits before the next stage
 

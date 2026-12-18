@@ -1,0 +1,117 @@
+{
+  "stage": "B",
+  "source_commit": "75751d47fccc1b8799d54603d7ef788a98712340",
+  "upstream_base": "6c88706d8c542c971ee79d51da42520c98b59e3f",
+  "branch": "integration/goodtop-ssh",
+  "hardware_tested": false,
+  "clean_source": true,
+  "unchanged_upstream_paths": [
+    "machine",
+    "boot.c",
+    "crtbank.asm",
+    "timer.c",
+    "uip/uip_arp.c",
+    "rtl837x_flash.c",
+    "cmd_editor.c",
+    "cmd_parser.c",
+    "httpd/sessions.c",
+    "httpd/html_out.c",
+    "httpd/page_impl.c"
+  ],
+  "builds": {
+    "ssh-0": {
+      "exit": 0,
+      "warnings": [],
+      "flags": "-mmcs51 -I. -Imachine -Ihttpd -Iuip --Werror -DMACHINE_CHIPSET=RTL8372 -DFRIENDLY_NAME=GoodTop GT-ST024M -DMACHINE_PCB_NAME=PCB_SWTG024AS_A_V2_0_1_19650",
+      "static_xdata": 16777,
+      "stack_available": 148,
+      "initial_sp": "0x6b",
+      "stack_start": "0x6c",
+      "banks": {
+        "BANK2": {
+          "bytes": 39670,
+          "linker_margin": 9482
+        },
+        "BANK3": {
+          "bytes": 32279,
+          "linker_margin": 16873
+        },
+        "BANK1": {
+          "bytes": 40906,
+          "linker_margin": 8246
+        },
+        "BANK4": {
+          "bytes": 20727,
+          "linker_margin": 28425
+        }
+      },
+      "images": [
+        {
+          "file": "rtlplayground-v0.1.0-75751d4-GOODTOP_GT_ST024M.bin",
+          "bytes": 524288,
+          "sha256": "9255f467568dbcf6bec2c4cce5dbf6a7d7824161063e9090e7af39c6b152c9a3",
+          "crc": "PASS"
+        }
+      ]
+    },
+    "ssh-1": {
+      "exit": 0,
+      "warnings": [],
+      "flags": "-mmcs51 -I. -Imachine -Ihttpd -Iuip --Werror -DSSH -DMACHINE_CHIPSET=RTL8372 -DFRIENDLY_NAME=GoodTop GT-ST024M -DMACHINE_PCB_NAME=PCB_SWTG024AS_A_V2_0_1_19650",
+      "static_xdata": 24911,
+      "stack_available": 133,
+      "initial_sp": "0x7a",
+      "stack_start": "0x7b",
+      "banks": {
+        "BANK2": {
+          "bytes": 39670,
+          "linker_margin": 9482
+        },
+        "BANK3": {
+          "bytes": 41839,
+          "linker_margin": 7313
+        },
+        "BANK1": {
+          "bytes": 41464,
+          "linker_margin": 7688
+        },
+        "BANK4": {
+          "bytes": 44135,
+          "linker_margin": 5017
+        }
+      },
+      "images": [
+        {
+          "file": "rtlplayground-v0.1.0-75751d4-GOODTOP_GT_ST024M.bin",
+          "bytes": 524288,
+          "sha256": "772cad5024718b9d5cabd696c9fc5caca2e91d430604b4fe4b6e23ae08876840",
+          "crc": "PASS"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "host_runner_exit": 0,
+    "parser_assertions": 907,
+    "deterministic_cases": 20000,
+    "ownership_assertions": 31,
+    "upstream_http_with_ssh_checks": 125,
+    "production_chacha_adapter_cases": 48,
+    "crypto_cases_each": 2356,
+    "sha_streaming_cases": 84,
+    "openssh_exchanges": 4,
+    "upstream_subsystem_groups": 14,
+    "asan_ubsan_findings_in_successful_run": false,
+    "successful_login_exec_tested": false,
+    "target_asm_execution_tested": false
+  },
+  "negative_bank_gate": {
+    "expected_exit": 1,
+    "actual_exit": 1,
+    "rejected_bank4_bytes": 53554
+  },
+  "ssh_delta": {
+    "xdata": 8134,
+    "stack_available": -15
+  }
+}
