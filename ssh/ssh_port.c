@@ -8,6 +8,11 @@
 #include "ssh.h"
 #include "ssh_fw.h"
 #include "ssh_authorized_key.h"
+#ifdef SSH_DEVICE_KEY
+#include "ssh_keystore.h"
+#include "../rtl837x_flash.h"
+extern __xdata struct flash_region_t flash_region;
+#endif
 #if SSH_CLI_MAX != CMD_BUF_SIZE - 1
 #error SSH command bound must match firmware CLI capacity
 #endif
@@ -52,6 +57,50 @@ static uint32_t now(void)
 }
 static __xdata struct uip_conn * __xdata ssh_conn;
 
+#ifdef SSH_DEVICE_KEY
+/* Flash HAL for the key store. Writes verify by reading back. Only called from
+ * ssh_start() and provisioning, never from the packet path. */
+uint8_t ks_hal_read(void) __banked
+{
+	flash_region.addr = ks_hal_addr;
+	flash_region.len = ks_hal_len;
+	flash_read_bulk(ks_hal_buf);
+	return 1;
+}
+
+uint8_t ks_hal_erase(void) __banked
+{
+	flash_region.addr = ks_hal_addr;
+	flash_sector_erase();
+	return 1;
+}
+
+uint8_t ks_hal_program(void) __banked
+{
+	static __xdata uint16_t n;
+	static __xdata uint8_t vb[KS_RECORD_SIZE];
+
+	n = ks_hal_len;
+	flash_region.addr = ks_hal_addr;
+	flash_region.len = n;
+	flash_write_bytes(ks_hal_buf);
+	flash_region.addr = ks_hal_addr;
+	flash_region.len = n;
+	flash_read_bulk(vb);
+	while (n--)
+		if (vb[n] != ks_hal_buf[n])
+			return 0;
+	return 1;
+}
+
+void ssh_port_random(__xdata uint8_t *p, uint8_t n) __reentrant
+{
+	ks_rand_dst = p;
+	ks_rand_len = n;
+	/* Not ready cannot happen here: ssh_start() does not listen without a store. */
+	ssh_keystore_random();
+}
+#else
 void ssh_port_random(__xdata uint8_t *p, uint8_t n) __reentrant
 {
 	static __xdata uint8_t i;
@@ -62,6 +111,7 @@ void ssh_port_random(__xdata uint8_t *p, uint8_t n) __reentrant
 		p[i] = sfr_data[i & 3];
 	}
 }
+#endif
 
 #ifdef SSH_PASSWORD_LOGIN
 uint8_t ssh_port_auth(__xdata const uint8_t *pw, uint8_t len)
@@ -90,6 +140,12 @@ void ssh_start(void) __banked
 {
 	ssh_conn = 0;
 	ssh_authorized_key_clear();
+#ifdef SSH_DEVICE_KEY
+	/* Fail closed: no key store, no listener. */
+	ks_base = SSH_KEYSTORE_BASE;
+	if (ssh_keystore_init() != KS_OK)
+		return;
+#endif
 	ssh_init();
 	uip_listen(HTONS(SSH_PORT));
 }

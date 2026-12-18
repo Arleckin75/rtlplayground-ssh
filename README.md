@@ -214,6 +214,11 @@ Two limits it found: the config reader skips lines longer than 126 characters
 lost on replay) and the tokenizer allows at most 11 comment words. Keep the
 comment short.
 
+Stage C progress: a device host-key/entropy store prototype exists
+(`ssh/ssh_keystore.c`, `SSH_DEVICE_KEY=1`), tested against simulated torn
+flash writes; no flash address is chosen and it is not provisioned or run on
+hardware, see [doc/goodtop-ssh-security.md](doc/goodtop-ssh-security.md).
+
 Not verified: persistence of the enrolled key across *Save to flash*, reboot
 and firmware update on a switch (the web upload, flash driver and 8051 build
 are not part of that test); the ring-buffer configuration history can

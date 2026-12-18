@@ -6,7 +6,11 @@
 #include "sha512.h"
 #include "ed25519.h"
 #include "ed25519_consts.h"
+#ifdef SSH_DEVICE_KEY
+#include "../ssh/ssh_keystore.h"
+#else
 #include "ssh_host_key.h"
+#endif
 #include "ed25519_comb.h"
 
 __xdata uint8_t ed_sig[64];
@@ -160,9 +164,25 @@ static void ed_select_comb(uint8_t digit)
 	}
 }
 
+#ifdef SSH_DEVICE_KEY
+/* Device identity comes from the key store (loaded before SSH listens). */
+static void copyx(__xdata uint8_t *d, __xdata const uint8_t *s)
+{
+	for (es_i = 0; es_i < 32; es_i++)
+		d[es_i] = s[es_i];
+}
+#define KEY_PUB(d) copyx(d, ks_pub)
+#define KEY_PREFIX(d) copyx(d, ks_prefix)
+#define KEY_A(d) copyx(d, ks_a)
+#else
+#define KEY_PUB(d) copyc(d, ed_key_pub, 32)
+#define KEY_PREFIX(d) copyc(d, ed_key_prefix, 32)
+#define KEY_A(d) copyc(d, ed_key_a, 32)
+#endif
+
 void ed_init(void)
 {
-	copyc(ed_pub, ed_key_pub, 32);
+	KEY_PUB(ed_pub);
 	copyc(bp, ed_bp_ym, 32);
 	copyc(bp + 32, ed_bp_yp, 32);
 	copyc(bp + 64, ed_bp_t2d, 32);
@@ -184,7 +204,7 @@ uint8_t ed_sign_step(void)
 	switch (es_state) {
 	case 10:
 		sha512_init();
-		copyc(tmp, ed_key_prefix, 32);
+		KEY_PREFIX(tmp);
 		sha512_update(tmp, 32);
 		sha512_update(msg, 32);
 		sha512_final_begin(h64);
@@ -252,7 +272,7 @@ uint8_t ed_sign_step(void)
 	case 6:
 		if (!sc_red_step(sc_k))
 			return 0;
-		copyc(tmp, ed_key_a, 32);
+		KEY_A(tmp);
 		for (es_i = 0; es_i < 32; es_i++) {
 			h64[es_i] = tmp[es_i];
 			acc[es_i] = 0;

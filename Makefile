@@ -272,6 +272,15 @@ CC_FLAGS += -DSSH -DSSH_LAB=1 -Itest/fixtures
 ifeq ($(SSH_PASSWORD_LOGIN),1)
 CC_FLAGS += -DSSH_PASSWORD_LOGIN=1
 endif
+# Device host key + persistent entropy store. The flash address has no default
+# and must come from a verified ownership map (see doc/goodtop-ssh-security.md).
+ifeq ($(SSH_DEVICE_KEY),1)
+ifndef SSH_KEYSTORE_BASE
+$(error SSH_DEVICE_KEY=1 requires SSH_KEYSTORE_BASE=<address of two free 4 KiB sectors>)
+endif
+CC_FLAGS += -DSSH_DEVICE_KEY=1 -DSSH_KEYSTORE_BASE=$(SSH_KEYSTORE_BASE)
+SRCS += ssh/ssh_keystore.c
+endif
 SRCS += crypto/sha256.c crypto/sha512.c crypto/poly1305.c \
 	crypto/x25519.c crypto/ed25519.c crypto/ed25519_verify.c crypto/ed25519_verify_field.c \
 	ssh/ssh.c ssh/ssh_chacha.c ssh/ssh_port.c ssh/ssh_authorized_key.c

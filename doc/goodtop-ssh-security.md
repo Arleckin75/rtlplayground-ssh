@@ -113,6 +113,40 @@ missing/corrupt state. Provisioning must verify the public fingerprint. An
 explicit regeneration changes it. Those are acceptance requirements, not
 implemented flash behavior.
 
+## Device key store and entropy (offline-verified prototype)
+
+`ssh/ssh_keystore.{c,h}` implements the second RNG candidate below as code.
+It is **not enabled by default and not deployable**: no flash address has been
+selected (the build parameter `SSH_KEYSTORE_BASE` has no default), no
+provisioning command exists to put a seed on a switch, and nothing has run on
+hardware.
+
+- Two 4 KiB sectors hold append-only 128-byte records (magic, big-endian
+  sequence, version, Ed25519 seed, public key, SHA-256 of those fields). The
+  newest valid record wins; torn or damaged records are ignored.
+- **Write-before-use:** every boot appends sequence+1 and reads it back before
+  any random byte is produced. A power cut therefore cannot replay a boot's
+  randomness; at worst a boot is skipped.
+- The Ed25519 scalar and nonce prefix are expanded from the seed at boot. The
+  DRBG is SHA-512 in counter mode keyed from SHA-512(seed, context, sequence).
+  The seed comes from the PC's CSPRNG, so the independence comes from
+  provisioning, not from the RLDP source.
+- Fail closed: with `SSH_DEVICE_KEY=1`, `ssh_start()` does not listen unless
+  the store verified; `ssh_keystore_random()` writes nothing when not ready.
+- A flash restore or rollback to an older image repeats an old epoch; this is
+  not detected. The seed is not encrypted and the public key is not recomputed
+  from the seed on the device (the offline tool does check that).
+
+Host test (`keystore`, 1409 checks, 198 torn-write recoveries) simulates NOR
+flash where programs only clear bits and tears a program or erase at every
+step across more than 200 boots and several sector switches; epochs are never
+reused, wrecked flash fails closed, and the DRBG output matches an independent
+Python computation. The target build with `SSH_DEVICE_KEY=1 SSH_LAB=1` links
+with the same stack allocation as the lab build (133 bytes; 128 with HEALTH).
+The flash HAL uses the firmware's 4-byte page-program path, which the
+simulator tears more coarsely than hardware would; real power-cut behaviour of
+this flash is untested.
+
 ## RNG decision remains open
 
 The current port reads `get_random_32()`, which toggles the RLDP random source
