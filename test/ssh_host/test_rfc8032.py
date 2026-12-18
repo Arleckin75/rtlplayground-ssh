@@ -25,15 +25,15 @@ for seed,m,sig in vectors:
     values={'ed_key_a':expanded[:32],'ed_key_prefix':expanded[32:],'ed_key_pub':priv.public_key().public_bytes(Encoding.Raw,PublicFormat.Raw)}
     with tempfile.TemporaryDirectory(dir=out) as td:
         td=Path(td)
-        text=(ROOT/'crypto/ed25519_consts.h').read_text()
+        text=(ROOT/'test/fixtures/ssh_host_key.h').read_text()
         for name,data in values.items():
             text=re.sub(r'(\b'+name+r'\[32\]\s*=\s*\{)[^}]+',lambda match:match[1]+','.join(hex(v) for v in data),text)
-        (td/'ed25519_consts.h').write_text(text)
+        (td/'ssh_host_key.h').write_text(text)
         text=(ROOT/'crypto/ed25519.c').read_text().replace('sha512_update(msg, 32)',f'sha512_update(msg, {len(m)})')
         assert text.count(f'sha512_update(msg, {len(m)})')==2
         (td/'ed25519.c').write_text(text)
         (td/'fixture.c').write_text('#include <stdio.h>\n#include "ed25519.h"\nstatic unsigned char m[32]={'+','.join(str(v) for v in m or b'\0')+'};\nint main(void){ ed_init(); ed_sign_start(m); unsigned n=0; while(!ed_sign_step()) if(++n>1024) return 2; for(int i=0;i<64;i++) printf("%02x",ed_sig[i]);return 0;}\n')
-        args=['clang','-std=c11','-O1','-g','-fsanitize=address,undefined','-fno-omit-frame-pointer','-Wno-unknown-pragmas','-include','test/ssh_host/compat.h','-Icrypto',str(td/'ed25519.c'),str(td/'fixture.c'),'crypto/x25519.c','crypto/sha512.c','test/ssh_host/fe_host.c','-o',str(td/'fixture')]
+        args=['clang','-DSSH_LAB=1','-Itest/fixtures','-std=c11','-O1','-g','-fsanitize=address,undefined','-fno-omit-frame-pointer','-Wno-unknown-pragmas','-include','test/ssh_host/compat.h','-Icrypto',str(td/'ed25519.c'),str(td/'fixture.c'),'crypto/x25519.c','crypto/sha512.c','test/ssh_host/fe_host.c','-o',str(td/'fixture')]
         subprocess.run(args,cwd=ROOT,check=True)
         r=subprocess.run([str(td/'fixture')],capture_output=True,text=True,check=True)
         assert r.stdout==sig,(m.hex(),r.stdout,sig)

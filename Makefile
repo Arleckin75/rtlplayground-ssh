@@ -263,7 +263,10 @@ SRCS += \
 # Experimental offline/lab SSH. The default firmware has no SSH listener.
 # Key provisioning, RNG and the interrupt-inclusive stack bound remain open.
 ifeq ($(SSH),1)
-CC_FLAGS += -DSSH
+ifneq ($(SSH_LAB),1)
+$(error SSH deployment is blocked by key/RNG/stack gates; offline lab builds require SSH=1 SSH_LAB=1)
+endif
+CC_FLAGS += -DSSH -DSSH_LAB=1 -Itest/fixtures
 SRCS += crypto/sha256.c crypto/sha512.c crypto/poly1305.c \
 	crypto/x25519.c crypto/ed25519.c \
 	ssh/ssh.c ssh/ssh_chacha.c ssh/ssh_port.c

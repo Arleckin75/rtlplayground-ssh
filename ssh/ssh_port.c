@@ -1,3 +1,4 @@
+#include "ssh_build.h"
 #pragma codeseg BANK4
 #pragma constseg BANK4
 

@@ -9,7 +9,7 @@ P = 2**255 - 19
 L = 2**252 + 27742317777372353535851937790883648493
 
 def constants(name):
-    text = (ROOT / 'crypto/ed25519_consts.h').read_text()
+    text = (ROOT / 'test/fixtures/ssh_host_key.h').read_text()
     body = re.search(r'\b'+name+r'\[32\]\s*=\s*\{([^}]+)', text).group(1)
     return bytes(int(x,16) for x in re.findall(r'0x([0-9a-fA-F]+)', body))
 

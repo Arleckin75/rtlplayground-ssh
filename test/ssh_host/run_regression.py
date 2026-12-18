@@ -18,14 +18,16 @@ def run(name,cmd,**kw):
  (O/(name+'.log')).write_bytes(result.stdout+result.stderr)
  if result.returncode:sys.stderr.write((result.stdout+result.stderr).decode(errors='replace'));raise SystemExit(result.returncode)
  print(name+': PASS',flush=True);return result.stdout
-common=['clang','-std=gnu11','-g','-O1','-fsanitize=address,undefined','-fno-omit-frame-pointer','-Wno-unknown-pragmas','-include','test/ssh_host/compat.h']
+common=['clang','-DSSH_LAB=1','-Itest/fixtures','-std=gnu11','-g','-O1','-fsanitize=address,undefined','-fno-omit-frame-pointer','-Wno-unknown-pragmas','-include','test/ssh_host/compat.h']
 crypto=['test/ssh_host/fe_host.c']+['crypto/'+x+'.c' for x in ['x25519','ed25519','sha256','sha512','poly1305']]
+run('build-policy',[sys.executable,'test/ssh_host/test_build_policy.py'])
+run('host-key',[sys.executable,'test/ssh_host/test_host_key.py'])
 for name in ['test_parser','test_output_hardened']:
  run(name+'-build',common+['test/ssh_host/'+name+'.c',*crypto,'-o',str(O/name)])
  run(name,[str(O/name)])
-run('transport-build',['clang','-std=gnu11','-g','-O1','-fsanitize=address,undefined','-fno-omit-frame-pointer','-Wno-unknown-pragmas','-Wno-pointer-sign','-DRTLP_HOST_TEST','-DSSH','-include','test/sdcc_shim.h','-Itest/stub','-Itest','-I.','-Ihttpd','-Iuip','test/ssh_host/test_transport_ownership.c','httpd/httpd.c','uip/uip.c','httpd/sessions.c','timer.c','ssh/ssh_port.c',*crypto,'-o',str(O/'transport')])
+run('transport-build',['clang','-DSSH_LAB=1','-Itest/fixtures','-std=gnu11','-g','-O1','-fsanitize=address,undefined','-fno-omit-frame-pointer','-Wno-unknown-pragmas','-Wno-pointer-sign','-DRTLP_HOST_TEST','-DSSH','-include','test/sdcc_shim.h','-Itest/stub','-Itest','-I.','-Ihttpd','-Iuip','test/ssh_host/test_transport_ownership.c','httpd/httpd.c','uip/uip.c','httpd/sessions.c','timer.c','ssh/ssh_port.c',*crypto,'-o',str(O/'transport')])
 run('transport',[str(O/'transport')])
-run('upstream-http-build',['clang','-std=gnu11','-g','-O1','-fsanitize=address,undefined','-fno-omit-frame-pointer','-Wno-unknown-pragmas','-Wno-pointer-sign','-DRTLP_HOST_TEST','-DSSH','-include','test/sdcc_shim.h','-Itest/stub','-Itest','-I.','-Ihttpd','-Iuip','test/test_httpd_tx.c','test/ssh_host/unused_ssh.c','httpd/httpd.c','httpd/sessions.c','uip/uip.c','timer.c','-o',str(O/'upstream-http')])
+run('upstream-http-build',['clang','-DSSH_LAB=1','-Itest/fixtures','-std=gnu11','-g','-O1','-fsanitize=address,undefined','-fno-omit-frame-pointer','-Wno-unknown-pragmas','-Wno-pointer-sign','-DRTLP_HOST_TEST','-DSSH','-include','test/sdcc_shim.h','-Itest/stub','-Itest','-I.','-Ihttpd','-Iuip','test/test_httpd_tx.c','test/ssh_host/unused_ssh.c','httpd/httpd.c','httpd/sessions.c','uip/uip.c','timer.c','-o',str(O/'upstream-http')])
 run('upstream-http',[str(O/'upstream-http')])
 run('chacha-adapter-build',common+['test/ssh_host/chacha_adapter.c','ssh/ssh_chacha.c','-o',str(O/'chacha-adapter')])
 run('chacha-adapter',[sys.executable,'test/ssh_host/test_chacha_adapter.py',str(O/'chacha-adapter')])

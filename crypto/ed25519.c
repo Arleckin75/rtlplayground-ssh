@@ -6,6 +6,7 @@
 #include "sha512.h"
 #include "ed25519.h"
 #include "ed25519_consts.h"
+#include "ssh_host_key.h"
 #include "ed25519_comb.h"
 
 __xdata uint8_t ed_sig[64];

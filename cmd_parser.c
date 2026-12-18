@@ -2390,7 +2390,8 @@ void health_stack_paint(void) __banked
 }
 
 
-static void ph_line(__code const char *name, uint8_t id)
+/* Keep the diagnostic's second parameter out of scarce direct RAM. */
+static void ph_line(__code const char *name, __xdata uint8_t id)
 {
 	print_string(name);
 	print_string(" max ");
@@ -2442,14 +2443,18 @@ void health_show(void) __banked
 	print_byte(i);
 	write_char('\n');
 
-	/* The TCP connection slot. One on this configuration; a build with more
-	 * has to say which slot each line is, so make that a visible decision. */
-#if UIP_CONNS != 1
-#error "health: the tcp dump prints a single slot, extend it for UIP_CONNS > 1"
-#endif
+	/* Identify every slot when HTTP and SSH share the connection table. */
+#if UIP_CONNS > 1
+	for (i = 0; i < UIP_CONNS; i++) {
+#else
 	i = 0;
 	{
+#endif
 		print_string("tcp ");
+#if UIP_CONNS > 1
+		print_byte(i);
+		write_char(' ');
+#endif
 		print_string("st ");
 		print_byte(uip_conns[i].tcpstateflags);
 		print_string(" tmr ");
