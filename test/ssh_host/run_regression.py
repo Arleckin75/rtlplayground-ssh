@@ -19,11 +19,14 @@ def run(name,cmd,**kw):
  if result.returncode:sys.stderr.write((result.stdout+result.stderr).decode(errors='replace'));raise SystemExit(result.returncode)
  print(name+': PASS',flush=True);return result.stdout
 common=['clang','-DSSH_LAB=1','-Itest/fixtures','-std=gnu11','-g','-O1','-fsanitize=address,undefined','-fno-omit-frame-pointer','-Wno-unknown-pragmas','-include','test/ssh_host/compat.h']
-crypto=['test/ssh_host/fe_host.c']+['crypto/'+x+'.c' for x in ['x25519','ed25519','sha256','sha512','poly1305']]
+common_pw=common+['-DSSH_PASSWORD_LOGIN=1']  # legacy password-path tests; default builds have no password login
+crypto=['test/ssh_host/fe_host.c']+['crypto/'+x+'.c' for x in ['x25519','ed25519','sha256','sha512','poly1305']]+['crypto/ed25519_verify.c','crypto/ed25519_verify_field.c','ssh/ssh_authorized_key.c']
+run('ed25519-verify-build',common+['test/ssh_host/verify_runner.c','crypto/ed25519_verify.c','crypto/ed25519_verify_field.c','crypto/x25519.c','crypto/sha512.c','test/ssh_host/fe_host.c','-o',str(O/'ed25519-verify')])
+run('ed25519-verify',[sys.executable,'test/ssh_host/test_ed25519_verify.py',str(O/'ed25519-verify')])
 run('build-policy',[sys.executable,'test/ssh_host/test_build_policy.py'])
 run('host-key',[sys.executable,'test/ssh_host/test_host_key.py'])
 for name in ['test_parser','test_output_hardened']:
- run(name+'-build',common+['test/ssh_host/'+name+'.c',*crypto,'-o',str(O/name)])
+ run(name+'-build',common_pw+['test/ssh_host/'+name+'.c',*crypto,'-o',str(O/name)])
  run(name,[str(O/name)])
 run('transport-build',['clang','-DSSH_LAB=1','-Itest/fixtures','-std=gnu11','-g','-O1','-fsanitize=address,undefined','-fno-omit-frame-pointer','-Wno-unknown-pragmas','-Wno-pointer-sign','-DRTLP_HOST_TEST','-DSSH','-include','test/sdcc_shim.h','-Itest/stub','-Itest','-I.','-Ihttpd','-Iuip','test/ssh_host/test_transport_ownership.c','httpd/httpd.c','uip/uip.c','httpd/sessions.c','timer.c','ssh/ssh_port.c',*crypto,'-o',str(O/'transport')])
 run('transport',[str(O/'transport')])
@@ -42,6 +45,15 @@ for msg in cases:
   count+=1
 (O/'sha-stream.log').write_text('PASS '+str(count)+' differential streaming cases including million-a\n');print('SHA streaming: PASS',count,flush=True)
 run('openssh',[sys.executable,'test/ssh_host/integration_crypto.py',str(O/'openssh')])
+run('authorized-key-build',common+['test/ssh_host/test_authorized_key.c','ssh/ssh_authorized_key.c','-o',str(O/'authorized-key')])
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.hazmat.primitives.serialization import Encoding,PublicFormat
+_pub=Ed25519PrivateKey.from_private_bytes(bytes(range(32))).public_key()
+run('authorized-key',[str(O/'authorized-key')],input=_pub.public_bytes(Encoding.OpenSSH,PublicFormat.OpenSSH)+b'\n'+_pub.public_bytes(Encoding.Raw,PublicFormat.Raw).hex().encode()+b'\n')
+run('sshkey-config',[sys.executable,'test/ssh_host/test_sshkey_config.py'])
+run('openssh-publickey',[sys.executable,'test/ssh_host/integration_publickey.py'])
+run('userauth-build',common+['test/ssh_host/test_userauth_publickey.c',*crypto,'-o',str(O/'userauth')])
+run('userauth',[sys.executable,'test/ssh_host/test_userauth_publickey.py',str(O/'userauth')])
 # Keep upstream's GCC harness: older Clang rejects its GNU C label extension.
 run('subsystems',['make','-C','test','CC=gcc'])
 if args.fuzz_runs:

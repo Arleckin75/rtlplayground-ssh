@@ -14,5 +14,6 @@ The existing upstream GoodTop PCB, network fixes and updater are preserved.
 
 The required end result includes enrollment of the owner's Ed25519 public key
 and passwordless login. The private key stays on the PC. That authentication
-path is not implemented yet; the server's own host key is a separate identity.
+path is implemented and verified offline only (see the README); it has not run on a
+switch. The server's own host key is a separate identity.
 See [stage C safeguards and remaining gates](doc/goodtop-ssh-security.md).

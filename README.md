@@ -15,8 +15,16 @@ This version has not run on a physical GoodTop switch.
 
 **Required end result:** enroll the owner's Ed25519 public key on the switch
 and log in from the PC without a password. The private key stays on the PC.
-User public-key authentication is not implemented yet; host identity signing
-and the inherited password path do not satisfy this acceptance requirement.
+
+**Owner public-key login is implemented and verified offline only; it has not
+run on a switch.** One owner key is enrolled with the CLI command
+`sshkey ssh-ed25519 BASE64 [comment]` (`sshkey show`, `sshkey off`); SSH
+login is then `ssh admin@<switch>` with that key. The enrollment line goes
+through the normal configuration history, so *Save to flash* is expected to
+keep it; that persistence has **not** been tested on a device. SSH password
+login is **disabled by default** (`SSH_PASSWORD_LOGIN=1` re-enables it for lab
+tests only), so a lost or never-enrolled key means no SSH login rather than a
+fallback to the web password. See [owner key authentication](#owner-key-authentication).
 
 ### Stage C progress
 
@@ -35,8 +43,9 @@ open; see [stage C details](doc/goodtop-ssh-security.md).
 ## Implementation
 
 - The inherited experimental SSHv2 engine implements Curve25519, Ed25519 host
-  signatures, ChaCha20-Poly1305, password authentication, and CLI shell/exec.
-  Successful end-to-end login/exec still needs verification.
+  signatures, ChaCha20-Poly1305 and CLI shell/exec. Owner public-key
+  authentication was added on top of it (below). The inherited password
+  method is compiled out unless `SSH_PASSWORD_LOGIN=1`.
 - Integration uses current upstream uIP, HTTP sessions, CLI and foreground
   `idle()` scheduling. SSH builds have two shared TCP slots for HTTP and one
   SSH engine; a second concurrent SSH session is not supported.
@@ -155,9 +164,62 @@ images may have different version strings and hashes.
 | GoodTop SSH off/on | Both CI=1 builds passed without warnings |
 | Images | Size 524288, model, header `004002` and CRC16 `0xb001` checked |
 
-The OpenSSH fixture **does not yet test successful login/exec**. Some transport
-fixtures seed authenticated state to isolate ownership; that is not proof of
-successful end-to-end authentication.
+The table above predates owner-key authentication: its OpenSSH fixture only
+checked key exchange and authentication failure. Successful login and exec are
+now covered separately, see [owner key authentication](#owner-key-authentication).
+Some transport fixtures still seed authenticated state to isolate ownership;
+that is not proof of authentication.
+
+### Owner key authentication
+
+Working-tree results of 18 December 2026, on top of `7609048` (not a commit;
+not a hardware test). Host checks run with ASan/UBSan, non-PIE, real OpenSSH
+9.2p1 as the client and the portable crypto backend.
+
+| Check | Result |
+| --- | --- |
+| Real OpenSSH, enrolled key | login, `exec`, interactive shell, key rotation, `sshkey show`/`off`; the old key is refused after rotation or revocation; another user name is refused; repeated 6 times without a failure |
+| Crafted RFC 4252 vectors | 29 vectors against the real core and verifier: the signature is bound to session ID, user, service, method, algorithm and key blob; bit flips in R/S, non-canonical `S+L` and an all-zero signature are refused; a key revoked while verifying fails; a second request or a channel open while verifying closes the connection; six bad signatures close it; probes with other keys are answered but not counted; SSH password login is refused by default |
+| Key list unit tests | 211 checks: import/export, comment handling, a failed replacement keeps the old key, an unenrolled switch matches nothing (including an all-zero key) |
+| Ed25519 verifier | 258 cases (210 Wycheproof + 48 generated) |
+| Full regression | all steps pass, including the 14 upstream groups |
+| Image profiles | `CI=1`, no warnings: SSH off, lab, off+HEALTH, lab+HEALTH, plus lab with `SSH_PASSWORD_LOGIN=1` |
+
+Bugs found and fixed while doing this: a client that sends `CHANNEL_EOF` after
+the server's `CLOSE` (OpenSSH with a closed stdin does exactly that) made the
+server drop the connection and discard the queued exit status and output;
+in-flight messages after `CLOSE` are now ignored as RFC 4254 allows. The
+`none` method and public-key probes no longer count toward the six-attempt
+limit, otherwise a client offering six or more agent keys would be locked out.
+
+| Profile | Static XDATA | Stack allocation | Initial SP | BANK4 margin |
+| --- | ---: | ---: | --- | ---: |
+| SSH off | 16777 | 148 | `0x6b` | 28425 |
+| SSH lab | 26923 | 133 | `0x7a` | 3493 |
+| SSH off + HEALTH | 16839 | 148 | `0x6b` | 28425 |
+| SSH lab + HEALTH | 26985 | 129 | `0x7e` | 3493 |
+
+Direct internal RAM is exhausted in the HEALTH profile, so new code avoids
+parameters, 32-bit temporaries and boolean-expression bit temporaries in
+non-banked paths (a call to a banked function from `ssh_port_auth` alone cost a
+permanent byte). The stack numbers are allocations, not a proven reserve, and
+`tools/ssh_stack_inventory.py` still reports `admitted: false`.
+
+Config replay is covered by a host test (`sshkey-config`, 13 cases) that compiles
+the firmware's own tokenizer, `sshkey` branch and `execute_config()` with the
+real key module over a flash image: the key is restored on every boot, CRLF
+works, the last line wins, `sshkey off` and a damaged line behave as expected.
+Two limits it found: the config reader skips lines longer than 126 characters
+(the SSH shell accepts 127, so such an enrolment works interactively but is
+lost on replay) and the tokenizer allows at most 11 comment words. Keep the
+comment short.
+
+Not verified: persistence of the enrolled key across *Save to flash*, reboot
+and firmware update on a switch (the web upload, flash driver and 8051 build
+are not part of that test); the ring-buffer configuration history can
+overwrite old lines, which would silently drop the key (SSH then refuses every
+login); timing of the cooperative signature check on the real 8051 and under
+HTTP load; authentication with a real OpenSSH agent key on hardware.
 
 ### Memory
 
@@ -197,8 +259,8 @@ environment logs are excluded from Git; the measurement summary is published.
 | A — legacy SSH off/on and upstream baseline | Complete |
 | B — upstream port, regression tests and target builds | Complete |
 | C — keys, RNG and stack/IRQ bound | In progress; deployment blocked |
-| D — strict KEX/rekey, authentication, CLI and lifecycle | Incomplete |
-| E — full offline acceptance, including successful E2E login/exec | Incomplete |
+| D — strict KEX/rekey, authentication, CLI and lifecycle | Owner-key authentication and CLI enrollment done offline; strict KEX, rekey and lifecycle incomplete |
+| E — full offline acceptance, including successful E2E login/exec | Owner-key login/exec verified with real OpenSSH offline; the remaining stage C/D items block acceptance |
 | F — physical GoodTop, VLAN/HTTP/forwarding and recovery | Not performed |
 | G — acceptance and release | Not performed |
 
@@ -206,7 +268,8 @@ Open requirements include unique persistent host keys, unpredictable ephemeral
 keys across reboot/power loss, username enforcement, password comparison and
 attempt limits, strict KEX, rekey, and a complete stack bound including IRQs
 and bank calls. The nominal 30-second TCP idle close remains. Owner public-key
-login is now required for acceptance, but remains unimplemented. Physical VLAN isolation,
+login works offline but has not been run on a switch, and persistence of the
+enrolled key on flash is untested. Physical VLAN isolation,
 forwarding and device recovery have not been tested.
 
 Installing on a working switch requires a separate decision and a usable

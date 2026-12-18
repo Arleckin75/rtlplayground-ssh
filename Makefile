@@ -267,9 +267,14 @@ ifneq ($(SSH_LAB),1)
 $(error SSH deployment is blocked by key/RNG/stack gates; offline lab builds require SSH=1 SSH_LAB=1)
 endif
 CC_FLAGS += -DSSH -DSSH_LAB=1 -Itest/fixtures
+# SSH password login is off unless explicitly requested: with it a lost or
+# never-enrolled key would fall back to the web password.
+ifeq ($(SSH_PASSWORD_LOGIN),1)
+CC_FLAGS += -DSSH_PASSWORD_LOGIN=1
+endif
 SRCS += crypto/sha256.c crypto/sha512.c crypto/poly1305.c \
-	crypto/x25519.c crypto/ed25519.c \
-	ssh/ssh.c ssh/ssh_chacha.c ssh/ssh_port.c
+	crypto/x25519.c crypto/ed25519.c crypto/ed25519_verify.c crypto/ed25519_verify_field.c \
+	ssh/ssh.c ssh/ssh_chacha.c ssh/ssh_port.c ssh/ssh_authorized_key.c
 SSH_ASM = $(BUILDDIR)/crypto/fe_mul_8051.rel $(BUILDDIR)/crypto/poly1305_8051.rel
 endif
 

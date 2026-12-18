@@ -23,9 +23,14 @@ Owner public-key login is now an explicit acceptance requirement. It is
 distinct from this server host-key work: the switch stores the owner's public
 Ed25519 key, while the private key stays on the PC/SSH agent. Enrollment must
 require a trusted administrator; no unauthenticated key-upload path is planned.
-The current engine does not yet verify user public-key signatures. Acceptance
-needs real OpenSSH success with the enrolled key and rejection of other keys,
-not just host signatures or seeded authenticated transport fixtures.
+The engine now verifies user public-key signatures offline (cooperative Ed25519
+verifier, one enrolled key set with the `sshkey` CLI command; SSH password
+login is compiled out unless `SSH_PASSWORD_LOGIN=1`, so a missing key fails
+closed). Real OpenSSH succeeds with the enrolled key and other keys are
+refused; see the README for results. Acceptance still needs the same on a
+switch, persistence of the key across *Save to flash*, reboot and update, and
+the stage C gates below. Seeded authenticated transport fixtures remain
+isolation tests, not proof of authentication.
 
 Five build-policy checks cover the rejected deployment invocation and guarded
 headers, including explicitly allowed lab compilation. The retained crypto,

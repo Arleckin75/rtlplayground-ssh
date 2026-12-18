@@ -7,6 +7,10 @@
 #include "../uip/uip.h"
 #include "ssh.h"
 #include "ssh_fw.h"
+#include "ssh_authorized_key.h"
+#if SSH_CLI_MAX != CMD_BUF_SIZE - 1
+#error SSH command bound must match firmware CLI capacity
+#endif
 #if SYS_TICK_HZ != 200
 #error SSH deadline constants require 200 Hz ticks
 #endif
@@ -18,7 +22,9 @@ extern volatile __xdata uint8_t sfr_data[4];
 extern __xdata uint8_t cmd_capture;
 __xdata uint8_t ssh_command_buf[TCP_OUTBUF_SIZE];
 __xdata uint16_t ssh_command_len;
+#ifdef SSH_PASSWORD_LOGIN
 extern __xdata char passwd[21];
+#endif
 void execute_commands(__xdata uint8_t *p) __banked;
 
 __xdata uint8_t * __xdata ssh_port_out;
@@ -57,15 +63,18 @@ void ssh_port_random(__xdata uint8_t *p, uint8_t n) __reentrant
 	}
 }
 
+#ifdef SSH_PASSWORD_LOGIN
 uint8_t ssh_port_auth(__xdata const uint8_t *pw, uint8_t len)
 {
 	static __xdata uint8_t i;
+	if (ssh_key_enrolled || !len || len>20) return 0;
 
 	for (i = 0; i < len; i++)
 		if (!passwd[i] || passwd[i] != pw[i])
 			return 0;
 	return !passwd[len];
 }
+#endif
 
 uint16_t ssh_port_exec(__xdata uint8_t *line)
 {
@@ -80,6 +89,7 @@ uint16_t ssh_port_exec(__xdata uint8_t *line)
 void ssh_start(void) __banked
 {
 	ssh_conn = 0;
+	ssh_authorized_key_clear();
 	ssh_init();
 	uip_listen(HTONS(SSH_PORT));
 }

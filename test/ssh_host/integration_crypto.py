@@ -5,7 +5,7 @@ from pathlib import Path
 root=Path(os.environ.get('CRYPTO_SOURCE_ROOT', Path(__file__).resolve().parents[2])).resolve()
 out=root/(sys.argv[1] if len(sys.argv)>1 else 'output/crypto-integration'); out.mkdir(parents=True,exist_ok=True)
 cc=['clang','-DSSH_LAB=1','-Itest/fixtures','-std=gnu11','-g','-O1','-fsanitize=address,undefined','-fno-omit-frame-pointer','-Wno-unknown-pragmas','-include','test/ssh_host/compat.h']
-sources=['test/ssh_host/ssh_host.c','test/ssh_host/fe_host.c']+['crypto/'+x+'.c' for x in ['x25519','ed25519','sha256','sha512','poly1305']]+['ssh/ssh.c']
+sources=['test/ssh_host/ssh_host.c','test/ssh_host/fe_host.c']+['crypto/'+x+'.c' for x in ['x25519','ed25519','sha256','sha512','poly1305']]+['ssh/ssh.c','crypto/ed25519_verify.c','crypto/ed25519_verify_field.c','ssh/ssh_authorized_key.c']
 subprocess.run(cc+sources+['-o',str(out/'server')],cwd=root,check=True)
 with socket.socket() as sock:
     sock.bind(('127.0.0.1',0)); port=sock.getsockname()[1]

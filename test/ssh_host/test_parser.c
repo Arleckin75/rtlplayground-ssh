@@ -28,6 +28,7 @@ static void fresh(int state) {
  memset(key_c2s,0,64); memset(key_s2c,0,64); auth_calls=exec_calls=0;
 #ifndef BASELINE
  service_ready=skip_guess=0;
+ auth_pending=auth_started=auth_failures=auth_replies=0;ed25519_verify_cancel();line_overflow=0;
 #endif
 }
 static uint8_t payload[4096], wire[8192];
@@ -52,7 +53,7 @@ static void feed(size_t n,size_t chunk) {
 static void send_payload(void) { size_t n=frame(1); feed(n,3); }
 static void service(void) { used=0; byte(5);str("ssh-userauth");send_payload(); }
 static void login_payload(void) {
- used=0;byte(50);str("test");str("ssh-connection");str("password");byte(0);str("test");
+ used=0;byte(50);str("admin");str("ssh-connection");str("password");byte(0);str("test");
 }
 static void kex_payload(void) {
  used=0;byte(20);for(int i=0;i<16;i++)byte(i);

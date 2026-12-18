@@ -8,8 +8,10 @@
 #include <sys/select.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
+#include <time.h>
 #include "../../ssh/ssh.h"
 #include "../../crypto/ed25519.h"
+#include "../../ssh/ssh_authorized_key.h"
 
 extern uint8_t pm_h[17], pm_r[16];
 
@@ -91,7 +93,7 @@ void ssh_port_random(uint8_t *p, uint8_t n)
 
 uint8_t ssh_port_auth(const uint8_t *pw, uint8_t len)
 {
-	return len == 4 && !memcmp(pw, "test", 4);
+	return !ssh_authorized_key_enabled() && len == 4 && !memcmp(pw, "test", 4);
 }
 
 static uint8_t outbuf[2500];
@@ -99,6 +101,11 @@ uint8_t *ssh_port_out = outbuf;
 
 uint16_t ssh_port_exec(uint8_t *line)
 {
+	if (!strncmp((char *)line,"sshkey ",7)) {
+		if(!strcmp((char *)line+7,"off")) {ssh_authorized_key_clear();return sprintf((char *)outbuf,"key disabled\n");}
+		if(!strcmp((char *)line+7,"show")) {uint8_t n=ssh_authorized_key_export();memcpy(outbuf,ssh_key_line,n);outbuf[n++]='\n';return n;}
+		return sprintf((char *)outbuf,"key %s\n",(ssh_key_src=line+7,ssh_authorized_key_load())?"installed":"rejected");
+	}
 	if (!strcmp((char *)line, "big")) {
 		int n = 0;
 		for (int i = 0; n < 2400; i++)
@@ -120,6 +127,12 @@ int main(int argc, char **argv)
 	struct sockaddr_in a = { .sin_family = AF_INET, .sin_port = htons(port), .sin_addr.s_addr = htonl(INADDR_LOOPBACK) };
 	if (bind(ls, (void *)&a, sizeof a) || listen(ls, 1)) { perror("bind"); return 1; }
 	ssh_init();
+	ssh_authorized_key_clear();
+	if (argc > 4) {
+		char public_line[256];FILE *file=fopen(argv[4],"r");
+		if(!file || !fgets(public_line,sizeof public_line,file) || !(ssh_key_src=(uint8_t *)public_line,ssh_authorized_key_load())) return 3;
+		fclose(file);
+	}
 	for (int i = 0; i < 400; i++) ssh_poll();
 	fprintf(stderr, "listening on %d, mss %d\n", port, mss);
 	for (;;) {

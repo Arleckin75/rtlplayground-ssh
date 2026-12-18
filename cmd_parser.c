@@ -29,6 +29,9 @@
 #include "ntp.h"
 #include "uip/uip.h"
 #include "version.h"
+#ifdef SSH
+#include "ssh/ssh_authorized_key.h"
+#endif
 
 #include "machine.h"
 #include "rtl837x_leds.h"
@@ -2091,7 +2094,20 @@ void cmd_parser(void) __banked
 			parse_physet();
 		} else if (cmd_compare(0, "rnd")) {
 			parse_rnd();
-		} else if (cmd_compare(0, "passwd")) {
+		}
+#ifdef SSH
+		else if (cmd_compare(0,"sshkey")) {
+			if(cmd_words_len==1 || (cmd_words_len==2 && cmd_compare(1,"show"))) {
+				if(ssh_authorized_key_export()) {print_string_x(ssh_key_line);write_char('\n');}
+				else print_string("SSH public key: none\n");
+			} else if(cmd_words_len==2 && cmd_compare(1,"off")) {
+				ssh_authorized_key_clear();print_string("SSH public key disabled\n");
+			} else if(cmd_words_len>=3 && (ssh_key_src=&cmd_buffer[cmd_words_b[1]], ssh_authorized_key_load())) {
+				print_string("SSH public key installed; SSH password login disabled\n");
+			} else cmd_error("Usage: sshkey [show|off|ssh-ed25519 BASE64]\n");
+		}
+#endif
+		else if (cmd_compare(0, "passwd")) {
 			parse_passwd();
 		} else if (cmd_compare(0, "eee")) {
 			parse_eee();
@@ -2177,6 +2193,9 @@ void clear_command_history(void) __banked
 #endif
 void execute_config(void) __banked
 {
+#ifdef SSH
+	ssh_authorized_key_clear();
+#endif
 	__xdata uint32_t pos = CONFIG_START;
 	__xdata uint8_t pages_left = CONFIG_LEN / FLASH_READ_BURST_SIZE;
 

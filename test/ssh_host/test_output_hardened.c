@@ -17,12 +17,33 @@ int main(void){
 
  /* Actual parser transitions, not direct writes to shell/exec state. */
  fresh(ST_ENC);authed=chan_open=1;used=0;byte(98);u32(0);str("shell");byte(1);send_payload();CHECK(shell&&!closing);used=0;byte(98);u32(0);str("shell");byte(1);send_payload();CHECK(closing);puts("PASS second shell rejected");
- fresh(ST_ENC);authed=chan_open=1;used=0;byte(98);u32(0);str("exec");byte(1);str("quiet");send_payload();CHECK(exec_done&&!closing);used=0;byte(98);u32(0);str("exec");byte(1);str("quiet");send_payload();CHECK(closing&&exec_calls==1);puts("PASS second completed exec rejected");
+ fresh(ST_ENC);authed=chan_open=1;used=0;byte(98);u32(0);str("exec");byte(1);str("quiet");send_payload();CHECK(exec_done&&!closing);used=0;byte(98);u32(0);str("exec");byte(1);str("quiet");send_payload();CHECK(!closing&&exec_calls==1);puts("PASS second exec after channel close ignored, not executed");
+ /* OpenSSH with stdin closed sends EOF right behind exec; it, data, window
+  * adjusts and requests may arrive after our CLOSE and must not discard the
+  * queued exit status/EOF/CLOSE. Our CLOSE is sent first. */
+ fresh(ST_ENC);authed=chan_open=1;used=0;byte(98);u32(0);str("exec");byte(1);str("quiet");send_payload();CHECK(exec_done&&!closing&&close_sent&&!chan_open&&txq_len);
+ {unsigned queued=txq_len;
+  used=0;byte(96);u32(0);send_payload();CHECK(!closing&&txq_len==queued);
+  used=0;byte(93);u32(0);u32(100);send_payload();CHECK(!closing&&txq_len==queued);
+  used=0;byte(94);u32(0);str("late");send_payload();CHECK(!closing&&txq_len==queued);
+  used=0;byte(98);u32(0);str("window-change");byte(0);send_payload();CHECK(!closing&&txq_len==queued);
+  used=0;byte(97);u32(0);send_payload();CHECK(closing&&txq_len==queued);}
+ puts("PASS in-flight client messages after server CLOSE keep queued output");
+ /* A channel that was never opened still fails closed. */
+ fresh(ST_ENC);authed=1;used=0;byte(96);u32(0);send_payload();CHECK(closing);puts("PASS channel message without open channel rejected");
  fresh(ST_ENC);authed=chan_open=shell=1;used=0;byte(98);u32(0);str("pty-req");byte(1);str("xterm");u32(80);u32(24);u32(0);u32(0);str("");send_payload();CHECK(closing&&!pty);puts("PASS late PTY rejected by actual parser");
  fresh(ST_ENC);for(unsigned j=0;j<100;j++)q_simple(2);n=ssh_output(a,sizeof a,0);CHECK(n<=sizeof a&&n>SSH_WIRE_MAX-64&&fl_on);m=ssh_output(b,sizeof b,1);CHECK(m==n&&!memcmp(a,b,n));puts("PASS bounded multi-packet flight");
 
  fresh(ST_ENC);service_ready=1;phase=2;phase_at=0;clock_tick=0;fragment_pending=stall_pending=0;
- for(unsigned j=1;j<12;j++){ssh_timeout(j*1000U);used=0;byte(50);str("test");str("ssh-connection");str("password");byte(0);str("wrong");send_payload();CHECK(!closing&&!authed);ssh_output(a,sizeof a,0);ssh_acked();}
- ssh_timeout(12000U);CHECK(closing&&!authed);puts("PASS failed-auth replies and ACKs do not extend absolute phase");
+ for(unsigned j=1;j<12;j++){ssh_timeout(j*1000U);used=0;byte(50);str("admin");str("ssh-connection");str("none");send_payload();CHECK(!closing&&!authed);ssh_output(a,sizeof a,0);ssh_acked();}
+ ssh_timeout(12000U);CHECK(closing&&!authed);puts("PASS none-method replies and ACKs do not extend absolute phase");
+ /* Credential failures are limited; the sixth wrong password closes. */
+ fresh(ST_ENC);service_ready=1;
+ for(unsigned j=1;j<=6;j++){used=0;byte(50);str("admin");str("ssh-connection");str("password");byte(0);str("wrong");send_payload();CHECK(j<6?(!closing&&!authed):(closing&&!authed));}
+ puts("PASS six credential failures close the connection");
+ /* A wrong user name counts as a failure even with a correct-looking method. */
+ fresh(ST_ENC);service_ready=1;
+ for(unsigned j=1;j<=6;j++){used=0;byte(50);str("root");str("ssh-connection");str("none");send_payload();CHECK(j<6?(!closing&&!authed):(closing&&!authed));}
+ puts("PASS wrong user name counts toward the failure limit");
  printf("PASS %u assertions; ownership regression\n",checks);return 0;
 }

@@ -8,12 +8,14 @@
 #include "../crypto/poly1305.h"
 #include "../crypto/x25519.h"
 #include "../crypto/ed25519.h"
+#include "../crypto/ed25519_verify.h"
+#include "ssh_authorized_key.h"
 
 #define RXMAX 512
 #define KEXMAX 4096
 #define VERSIONMAX 253
 #define TXQMAX 512
-#define LINEMAX 64
+#define LINEMAX SSH_CLI_MAX
 #define LOCAL_WINDOW 4096
 #define LOCAL_MAXPKT 256
 
@@ -46,7 +48,15 @@ static __code const char n_cipher[] = "chacha20-poly1305@openssh.com";
 static __code const char n_mac[] = "hmac-sha2-256";
 static __code const char n_none[] = "none";
 static __code const char n_userauth[] = "ssh-userauth";
+#ifdef SSH_PASSWORD_LOGIN
 static __code const char n_password[] = "password";
+#endif
+static __code const char n_publickey[] = "publickey";
+#ifdef SSH_PASSWORD_LOGIN
+static __code const char n_auth_methods[] = "publickey,password";
+#else
+static __code const char n_auth_methods[] = "publickey";
+#endif
 static __code const char n_session[] = "session";
 static __code const char n_ptyreq[] = "pty-req";
 static __code const char n_shell[] = "shell";
@@ -78,12 +88,16 @@ static __xdata uint8_t key_c2s[64], key_s2c[64];
 static __xdata uint8_t enc_on;
 
 static __xdata uint8_t authed, closing;
+static __xdata uint8_t auth_pending, auth_started, auth_failures, auth_replies;
+static __xdata uint8_t auth_signature[64], auth_message[256];
+static __xdata uint16_t auth_request_len, auth_message_len;
 static __xdata uint8_t service_ready, skip_guess;
 static __xdata uint32_t chan_peer, remote_window, remote_maxpkt;
 static __xdata uint16_t local_window;
 static __xdata uint8_t chan_open, pty, shell, exec_done, close_sent;
 static __xdata uint8_t line[LINEMAX + 1];
 static __xdata uint8_t line_len;
+static __xdata uint8_t line_overflow;
 static __xdata uint16_t src_pos, src_len;
 
 static __xdata uint8_t emit_hash;
@@ -100,6 +114,8 @@ static __xdata uint16_t rlen;
 static void reject(void)
 {
 	closing = 1;
+	auth_pending = auth_started = 0;
+	ed25519_verify_cancel();
 	authed = chan_open = 0;
 	txq_len = src_len = src_pos = 0;
 	fl_on = 0;
@@ -508,6 +524,26 @@ void ssh_acked(void)
 	}
 }
 
+/* Methods-list reply that is not a failed credential: the "none" probe and
+ * public-key probes (OpenSSH offers every agent key before signing). Capped so
+ * a client cannot loop forever, but not counted as a guessing attempt. */
+static void auth_reply(void)
+{
+ if(++auth_replies>=32) { reject();return; }
+ q_begin(0);put_byte(51);put_cstr(n_auth_methods);put_byte(0);q_end();
+}
+/* Wrong user, bad signature, wrong password: limited to six attempts. */
+static void auth_failure(void)
+{
+ if(++auth_failures>=6) { reject();return; }
+ auth_reply();
+}
+/* A key that cannot succeed: counted only when a signature was supplied. */
+static void auth_bad_key(uint8_t signed_request)
+{
+ if(signed_request) auth_failure(); else auth_reply();
+}
+
 void ssh_reset(void)
 {
 	rx_have = 0;
@@ -521,9 +557,12 @@ void ssh_reset(void)
 	kex_state = K_WAIT_KEXINIT;
 	enc_on = 0;
 	authed = closing = 0;
+	auth_pending = auth_started = auth_failures = auth_replies = 0;
+	ed25519_verify_cancel();
 	service_ready = skip_guess = 0;
 	chan_open = pty = shell = exec_done = close_sent = 0;
 	line_len = 0;
+	line_overflow = 0;
 	src_pos = src_len = 0;
 	ssh_port_random(cookie, 16);
 	q_begin(F_RAW);
@@ -556,6 +595,8 @@ __xdata uint8_t ssh_step;
 
 void ssh_init(void)
 {
+	auth_pending = auth_started = auth_failures = auth_replies = 0;
+	ed25519_verify_cancel();
 	eph_ready = 0;
 	eph_job = 0;
 	ssh_active = 0;
@@ -596,6 +637,22 @@ void ssh_poll(void)
 				q_s[i] = x25519_r[i];
 			eph_job = 0;
 			eph_ready = 1;
+		}
+		return;
+	}
+	/* Finish any already running ephemeral job first. Verification then owns
+	 * field and SHA512 workspaces until completion/cancel; no new KEX work. */
+	if (auth_pending) {
+		ssh_active = 1;
+		if (!auth_started) {
+			ed25519_verify_start(ssh_auth_key,auth_signature,auth_message,auth_message_len);
+			auth_started = 1;
+		}
+		if (ed25519_verify_step()) {
+			auth_pending = auth_started = 0;
+			if (ed25519_verify_valid() && ssh_authorized_key_match()) {
+				authed = 1;q_begin(0);put_byte(52);q_end();
+			} else auth_failure();
 		}
 		return;
 	}
@@ -776,7 +833,10 @@ static void shell_input(void)
 			continue;
 		if (c == '\r' || c == '\n') {
 			q_chan_data_c("\r\n");
-			run_line();
+			if (line_overflow) {
+				line_len=line_overflow=0;
+				q_chan_data_c("Command too long; discarded\r\n");
+			} else run_line();
 			if (!src_len)
 				q_chan_data_c(prompt);
 		} else if (c == 0x7f || c == 8) {
@@ -788,11 +848,13 @@ static void shell_input(void)
 			q_chan_close();
 			return;
 		} else if (c == 3) {
-			line_len = 0;
+			line_len = line_overflow = 0;
 			q_chan_data_c("^C\r\n> ");
-		} else if (c >= 0x20 && line_len < LINEMAX) {
-			line[line_len++] = c;
-			q_chan_data_x(&line[line_len - 1], 1);
+		} else if (c >= 0x20) {
+			if (line_len < LINEMAX && !line_overflow) {
+				line[line_len++] = c;
+				q_chan_data_x(&line[line_len - 1], 1);
+			} else line_overflow = 1;
 		}
 	}
 }
@@ -819,22 +881,52 @@ static void handle_enc(uint8_t msg) __reentrant
   return;
  }
  if (msg == 50) {
-  if (!service_ready || authed) { reject(); return; }
-  get_str(); /* Account policy is unchanged; the username remains syntactically bounded. */
+  if (!service_ready || authed || auth_pending) { reject(); return; }
+  get_str();
+  if(closing)return;
+  if(!str_is("admin")) { auth_failure();return; }
   get_str();
   if (closing || !str_is("ssh-connection")) { reject(); return; }
   get_str();
   if (closing) return;
-  if (str_is(n_password)) {
+  if (str_is(n_publickey)) {
+   want=get_bool();get_str();if(closing)return;
+   if(!str_is(n_hostkey)) { auth_bad_key(want);return; }
+   get_str();if(closing)return;
+   if(slen!=51 || sp[0] || sp[1] || sp[2] || sp[3]!=11 || sp[15] || sp[16] || sp[17] || sp[18]!=32) { auth_bad_key(want);return; }
+   for(i=0;i<11;i++)if(sp[4+i]!=n_hostkey[i]) { auth_bad_key(want);return; }
+   for(i=0;i<32;i++)ssh_auth_key[i]=sp[19+i];
+   if(!ssh_authorized_key_match()) { auth_bad_key(want);return; }
+   if(!want) {
+    if(!parsed())return;
+    q_begin(0);put_byte(60);put_cstr(n_hostkey);put_u32(51);put_cstr(n_hostkey);put_str(ssh_auth_key,32);q_end();return;
+   }
+   auth_request_len=rp-(rxbuf+5);
+   if(auth_request_len>sizeof auth_message-36) { reject();return; }
+   auth_message[0]=auth_message[1]=auth_message[2]=0;auth_message[3]=32;
+   for(i=0;i<32;i++)auth_message[4+i]=sid[i];
+   for(i=0;i<auth_request_len;i++)auth_message[36+i]=rxbuf[5+i];
+   auth_message_len=36+auth_request_len;
+   get_str();if(!parsed())return;
+   if(slen!=83 || sp[0] || sp[1] || sp[2] || sp[3]!=11 || sp[15] || sp[16] || sp[17] || sp[18]!=64) { auth_failure();return; }
+   for(i=0;i<11;i++)if(sp[4+i]!=n_hostkey[i]) { auth_failure();return; }
+   for(i=0;i<64;i++)auth_signature[i]=sp[19+i];
+   auth_pending=1;auth_started=0;return;
+  }
+#ifdef SSH_PASSWORD_LOGIN
+  else if (str_is(n_password)) {
    want = get_bool(); get_str();
    if (want) { get_str(); if (!parsed()) return; }
    else {
     if (!parsed()) return;
     if (slen < 64 && ssh_port_auth(sp, slen)) { authed = 1; q_simple(52); return; }
    }
-  } else if (str_is(n_none)) { if (!parsed()) return; }
+   auth_failure(); return;
+  }
+#endif
+  else if (str_is(n_none)) { if (!parsed()) return; }
   /* Unsupported methods have method-specific opaque, already bounded tails. */
-  q_begin(0); put_byte(51); put_cstr(n_password); put_byte(0); q_end(); return;
+  auth_reply(); return;
  }
  if (!authed) { reject(); return; }
  if (msg == 80) {
@@ -855,7 +947,9 @@ static void handle_enc(uint8_t msg) __reentrant
  }
  if (msg == 93 || msg == 94 || msg == 96 || msg == 97 || msg == 98) {
   n = get_u32();
-  if (closing || !chan_open || n != 0) { reject(); return; }
+  /* RFC 4254: messages already in flight after our CLOSE are tolerated; they
+  * must not tear down the connection and discard queued exit status/output. */
+ if (closing || n != 0 || (!chan_open && !close_sent)) { reject(); return; }
  }
  if (msg == 93) {
   n = get_u32();
@@ -865,6 +959,7 @@ static void handle_enc(uint8_t msg) __reentrant
  }
  if (msg == 94) {
   get_str(); if (!parsed()) return;
+  if (!chan_open) return;
   if (slen > local_window || slen > LOCAL_MAXPKT) { reject(); return; }
   local_window -= slen;
   if (shell) shell_input();
@@ -880,7 +975,7 @@ static void handle_enc(uint8_t msg) __reentrant
   if (!close_sent) q_chan_close(); closing = 1; return;
  }
  if (msg == 98) {
-  get_str(); want = get_bool(); if (closing) return;
+  get_str(); want = get_bool(); if (closing || !chan_open) return;
   if (str_is(n_ptyreq)) {
    get_str(); get_u32(); get_u32(); get_u32(); get_u32(); get_str();
    if (!parsed()) return;
