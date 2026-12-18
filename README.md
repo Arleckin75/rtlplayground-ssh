@@ -1,3 +1,11 @@
+# GoodTop GT-ST024M SSH development fork
+
+Experimental sources and development workspace. **Not production-ready; not validated on GoodTop RTL8372N.**
+
+Start with [GOODTOP-SSH.md](GOODTOP-SSH.md) for branch provenance, known blockers and validation scope. The original project documentation follows below.
+
+---
+
 # RTLPlayground
 A Playground for Firmware development for advanced user of RTL8372/RTL8373 based 2.5GBit Switches.
 

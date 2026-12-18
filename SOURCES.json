@@ -1,0 +1,35 @@
+{
+  "recorded_on": "2026-12-18",
+  "target": {
+    "model": "GoodTop GT-ST024M",
+    "chip": "RTL8372N",
+    "pcb": "PCB-SWTG024AS-A V2.0.1_19650",
+    "upstream_machine": "GOODTOP_GT_ST024M",
+    "legacy_ssh_machine": "GT_ST024M"
+  },
+  "sources": [
+    {
+      "repository": "https://github.com/RTLPlayground/firmware",
+      "source_branch": "main",
+      "local_remote": "upstream",
+      "preserved_branch": "main",
+      "commit": "6c88706d8c542c971ee79d51da42520c98b59e3f"
+    },
+    {
+      "repository": "https://github.com/DrDoof/RTLPlayground",
+      "source_branch": "test/ssh",
+      "local_remote": "ssh-lab",
+      "preserved_branch": "source/drdoof-ssh",
+      "commit": "ab2af23a182789d9b4f0c6e162dc91694b580e58"
+    },
+    {
+      "repository": "https://github.com/avicarmeli/RTLPlayground",
+      "source_branch": "contrib/ssh-checkpoint5e",
+      "local_remote": "ssh-contrib",
+      "preserved_branch": "source/ssh-checkpoint5e",
+      "commit": "1c1dcf47903bf8783cf9bcff540bea9276661151",
+      "pull_request": "https://github.com/DrDoof/RTLPlayground/pull/1"
+    }
+  ],
+  "status": "experimental; not validated on GoodTop hardware; not integrated with current upstream"
+}
