@@ -91,8 +91,10 @@ redistributed here).
    read command (flashing the production switch) or a flash programmer on the
    chip. Neither was done.
 2. Confirmation that the updater of the firmware **already running** on the
-   switch matches this tree (per the infrastructure notes the switch was built
-   from upstream `6c634ac` on 20 November and the 18 December `6c88706` image
-   was never flashed; this branch is not installed).
+   switch matches this tree. Read from the switch web interface on
+   18 December 2026 (`/information.json`): `sw_ver` `v0.1.0-6c88706`, built
+   14 December 2026, `pcb_ver` `PCB_SWTG024AS_A_V2_0_1_19650`, flash 2 MB. So
+   the installed firmware is upstream `6c88706` without SSH, the base of this
+   branch, and the updater and config layout analysed above apply to it.
 3. A recovery path for the switch before any of the above (the HTTP updater
    alone is not one; the UART is inside the case).
